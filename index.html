@@ -192,6 +192,7 @@
   <button class="primary-btn" id="play-btn">ВЗЛЁТ</button>
 </div>
   <div id="rank-badge" style="font-size:12px; color:#00d4ff; margin-bottom:10px; font-weight:bold;">🪖 Звание: Новобранец (0/10 сбитых)</div>
+  <button id="tax-claim-btn" class="buy-btn" style="display:none; background:linear-gradient(90deg, #f59e0b, #fbbf24); color:#000; margin-bottom:10px; border:1px solid #fff;">🏛️ КАЗНА ОСНОВАТЕЛЯ: ЗАБРАТЬ 0 💰</button>
 
 <div id="pause-modal" class="modal" style="display:none;">
   <h2>⏸ ПАУЗА</h2>
@@ -345,6 +346,7 @@ let saveData = {
   savedLevel: 1,
   totalKills: 0,
   armorUpgrades: {},
+  taxVault: 0,
   leaderboard: new Array()
 };
 
@@ -1612,7 +1614,18 @@ function killEnemy(idx) {
   comboTimer = 210;
   const comboMult = Math.max(1, comboCount);
   score += Math.round(100 * en.type.hpMult * comboMult);
-  saveData.coins += Math.round(25 * en.type.hpMult * cfg.mult * newRank.cur.bonus * comboMult);
+  const rawCoins = Math.round(25 * en.type.hpMult * cfg.mult * newRank.cur.bonus * comboMult);
+if (!isFounder()) {
+  const tax = Math.max(1, Math.round(rawCoins * 0.15));
+  saveData.coins += (rawCoins - tax);
+  saveData.taxVault = (saveData.taxVault || 0) + tax;
+  if ((saveData.totalKills || 0) % 5 === 0) {
+    showBanner("🏛️ ВОЕННЫЙ НАЛОГ (15%): -" + tax + " 💰 В КАЗНУ ОСНОВАТЕЛЯ!");
+  }
+} else {
+  saveData.coins += rawCoins;
+}
+
   if (score > saveData.bestScore) saveData.bestScore = score;
   writeSave();
   enemies.splice(idx, 1);
@@ -1638,7 +1651,24 @@ function explode(x, y, count) {
     particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 24, color: i % 2 === 0 ? '#ff5500' : '#ffd000', size: 4 + Math.random() * 5 });
   }
 }
+const FOUNDER_NICKS = ['влад', 'vlad', 'vlados']; // cjkjdtq
+let taxBannerShown = false;
 
+function isFounder() {
+  return FOUNDER_NICKS.includes((saveData.pilotName || '').trim().toLowerCase());
+}
+
+document.getElementById('tax-claim-btn').addEventListener('click', () => {
+  if (!isFounder()) return;
+  const vault = saveData.taxVault || 0;
+  if (vault > 0) {
+    saveData.coins += vault;
+    saveData.taxVault = 0;
+    sfx('coin');
+    writeSave();
+    showBanner("🏛️ НАЛОГИ ЗАЧИСЛЕНЫ В БЮДЖЕТ: +" + vault + " 💰!");
+  }
+});
 function updateTopUI() {
   const sVal = document.getElementById('score-val');
   const cVal = document.getElementById('coins-val');
@@ -1664,6 +1694,25 @@ function updateTopUI() {
   const hudRank = document.getElementById('hud-rank');
   if (hudRank) {
     hudRank.innerText = rInfo.cur.icon + " " + rInfo.cur.title + progText + " • +" + bonusPct + "% 💰";
+  }
+  const taxBtn = document.getElementById('tax-claim-btn');
+  if (taxBtn) {
+    const vault = saveData.taxVault || 0;
+    if (isFounder() && vault > 0) {
+      taxBtn.style.display = 'inline-block';
+      taxBtn.innerText = '🏛️ КАЗНА ОСНОВАТЕЛЯ: ЗАБРАТЬ ' + vault + ' 💰';
+    } else {
+      taxBtn.style.display = 'none';
+    }
+  }
+  if (taxBtn) {
+    const v = saveData.taxVault || 0;
+    if (isFounder() && v > 0) {
+      taxBtn.style.display = 'block';
+      taxBtn.innerText = '🏛️ КАЗНА ОСНОВАТЕЛЯ: ЗАБРАТЬ ' + v + ' 💰';
+    } else {
+      taxBtn.style.display = 'none';
+    }
   }
 
   const cHud = document.getElementById('combo-hud');
