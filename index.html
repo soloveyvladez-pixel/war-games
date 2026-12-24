@@ -655,8 +655,14 @@ document.getElementById('btn-fire').addEventListener('click', fireMissile);
 const btnGun = document.getElementById('btn-gun');
 btnGun.addEventListener('touchstart', e => { e.preventDefault(); gunHold = true; btnGun.classList.add('active'); });
 btnGun.addEventListener('touchend', () => { gunHold = false; btnGun.classList.remove('active'); });
-btnGun.addEventListener('mousedown', () => gunHold = true);
-window.addEventListener('mouseup', () => gunHold = false);
+
+// Стрельба из пулемёта при зажатии ЛКМ (левой кнопки мыши) в любом месте экрана
+canvas.addEventListener('mousedown', e => {
+  if (e.button === 0 && running && !paused) gunHold = true;
+});
+window.addEventListener('mouseup', e => {
+  if (e.button === 0) gunHold = false;
+});
 function drawTopPlane(x, y, scale, color, wingColor, shape, hpRatio, isEnemy, tilt, cfg) {
   ctx.save();
   ctx.translate(x, y);
