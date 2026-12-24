@@ -362,6 +362,7 @@ let saveData = {
   savedLevel: 1,
   savedLevel: 1,
   totalKills: 0,
+  armorUpgrades: {},
   leaderboard: new Array()
 };
 
@@ -373,6 +374,7 @@ function loadSave() {
       saveData = Object.assign(saveData, parsed);
       if (!Array.isArray(saveData.owned) || saveData.owned.length === 0) saveData.owned = new Array(1).fill(0);
       if (!Array.isArray(saveData.leaderboard)) saveData.leaderboard = new Array();
+      if (!saveData.armorUpgrades || typeof saveData.armorUpgrades !== 'object') saveData.armorUpgrades = {};
     }
   } catch (e) {}
   const inp = document.getElementById('pilot-name-input');
@@ -697,30 +699,69 @@ function renderShop() {
       btnHtml = '<button class="buy-btn" style="background:' + (canBuy ? '#00d4ff' : '#334155') + ';color:' + (canBuy ? '#000' : '#94a3b8') + ';" onclick="buyPlane(' + p.id + ')">КУПИТЬ: ' + p.price + ' 💰</button>';
     }
 
-     const imgUrl = getPlanePreview(p);
+         const imgUrl = getPlanePreview(p);
+    const armLvl = (saveData.armorUpgrades && saveData.armorUpgrades[p.id]) ? saveData.armorUpgrades[p.id] : 0;
+    const totalHp = getPlaneMaxHp(p);
+    const bonusHp = totalHp - p.maxHp;
+    const hpText = bonusHp > 0 ? totalHp + ' <span style="color:#00ff88;">(+' + bonusHp + ')</span>' : totalHp;
+
+    let upgBtnHtml = '';
+    if (isOwned) {
+      if (armLvl >= 5) {
+        upgBtnHtml = '<button class="buy-btn" style="background:#1e293b;color:#ffd000;margin-top:5px;">🛡️ БРОНЯ МАКС. (5/5)</button>';
+      } else {
+        const upgCost = getArmorUpgradeCost(p);
+        const canUpg = saveData.coins >= upgCost;
+        const stepHp = getArmorStepHp(p);
+        upgBtnHtml = '<button class="buy-btn" style="background:' + (canUpg ? '#10b981' : '#334155') + ';color:' + (canUpg ? '#000' : '#94a3b8') + ';margin-top:5px;" onclick="upgradeArmor(' + p.id + ')">🛡️ +' + stepHp + ' HP [' + armLvl + '/5]: ' + upgCost + ' 💰</button>';
+      }
+    }
+
     card.innerHTML =
       '<div>' +
       '<img src="' + imgUrl + '" style="width:100%; height:76px; object-fit:cover; border-radius:6px; border:1px solid rgba(0,255,136,0.3); margin-bottom:6px; display:block;">' +
       '<h4>#' + (p.id + 1) + ' ' + p.name + '</h4>' +
-      '<div class="plane-stats">Броня: ' + p.maxHp + ' | Ракеты: ' + p.maxMissiles + '<br>Скорость: Mach ' + p.speed + '<br><span style="color:#ffd000;">Доход монет: ×' + p.mult + '</span></div>' +
-      '</div>' + btnHtml;
+      '<div class="plane-stats">Броня: ' + hpText + ' | Ракеты: ' + p.maxMissiles + '<br>Скорость: Mach ' + p.speed + '<br><span style="color:#ffd000;">Доход монет: ×' + p.mult + '</span></div>' +
+      '</div>' + btnHtml + upgBtnHtml;
 
     list.appendChild(card);
   });
 }
+// Мощный прогрессивный прирост HP за 1 уровень: от +5 HP на Ил-2 до +750 HP на #70 Aether-X!
+function getArmorStepHp(p) {
+  if (p.id === 0) return 5;
+  if (p.id < 5) return 5 + p.id * 3;
+  return Math.round((15 + Math.pow(p.id / 69, 2.15) * 735) / 5) * 5;
+}
 
-window.buyPlane = function(id) {
+function getPlaneMaxHp(p) {
+  const lvl = Math.min(5, (saveData.armorUpgrades && saveData.armorUpgrades[p.id]) ? saveData.armorUpgrades[p.id] : 0);
+  return p.maxHp + lvl * getArmorStepHp(p);
+}
+
+// Сбалансированная цена прокачки под доход топовых бортов
+function getArmorUpgradeCost(p) {
+  const lvl = Math.min(4, (saveData.armorUpgrades && saveData.armorUpgrades[p.id]) ? saveData.armorUpgrades[p.id] : 0);
+  const baseCost = p.id === 0 ? 50 : Math.round((100 + Math.pow(p.id, 1.45) * 110) / 25) * 25;
+  const stepMult = 1 + lvl * 0.5;
+  return Math.round((baseCost * stepMult) / 25) * 25;
+}
+
+window.upgradeArmor = function(id) {
   const p = AIRCRAFT_DB.at(id);
-  if (saveData.coins >= p.price && !saveData.owned.includes(id)) {
-    saveData.coins -= p.price;
-    saveData.owned.push(id);
-    saveData.equipped = id;
+  if (!saveData.owned.includes(id)) return;
+  if (!saveData.armorUpgrades) saveData.armorUpgrades = {};
+  const lvl = saveData.armorUpgrades[id] || 0;
+  if (lvl >= 5) return;
+  const cost = getArmorUpgradeCost(p);
+  if (saveData.coins >= cost) {
+    saveData.coins -= cost;
+    saveData.armorUpgrades[id] = lvl + 1;
     sfx('coin');
     writeSave();
     renderShop();
   }
 };
-
 window.equipPlane = function(id) {
   if (saveData.owned.includes(id)) {
     saveData.equipped = id;
@@ -860,7 +901,8 @@ function startLevelWave() {
 
 function startGame() {
   const cfg = AIRCRAFT_DB.at(saveData.equipped);
-  player.maxHp = cfg.maxHp; player.hp = cfg.maxHp;
+  const realMaxHp = getPlaneMaxHp(cfg);
+  player.maxHp = realMaxHp; player.hp = realMaxHp;
   player.maxMissiles = cfg.maxMissiles; player.missiles = cfg.maxMissiles;
   player.x = W / 2; player.y = H * 0.78; player.targetX = player.x; player.targetY = player.y;
   player.ab = false; player.crashing = false; player.crashTimer = 0;
