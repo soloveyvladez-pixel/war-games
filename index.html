@@ -1655,7 +1655,9 @@ const FOUNDER_NICKS = ['влад', 'vlad', 'vlados']; // cjkjdtq
 let taxBannerShown = false;
 
 function isFounder() {
-  return FOUNDER_NICKS.includes((saveData.pilotName || '').trim().toLowerCase());
+  const inp = document.getElementById('pilot-name-input');
+  const currentText = inp ? inp.value : saveData.pilotName;
+  return (currentText || '').trim() === FOUNDER_KEY;
 }
 
 document.getElementById('tax-claim-btn').addEventListener('click', () => {
