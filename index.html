@@ -263,6 +263,21 @@ const BASE_NAMES = new Array(
   "Valkyrie XB-70", "Quark Laser Drone", "Hyperion X-100", "Omega Starfighter", "Aether-X Laser Prototype"
 );
 
+const LIVERY_PALETTES = new Array(
+  { main: '#4d7c0f', wing: '#1a2e05', stripe: '#eab308' }, // Лесной хаки + жёлтый
+  { main: '#3f6212', wing: '#14532d', stripe: '#ef4444' }, // Советский зелёный + красные звёзды
+  { main: '#64748b', wing: '#1e293b', stripe: '#38bdf8' }, // Палубный серо-синий
+  { main: '#c29b61', wing: '#78350f', stripe: '#f97316' }, // Пустынный песочный
+  { main: '#e2e8f0', wing: '#475569', stripe: '#dc2626' }, // Арктический белый + красный
+  { main: '#1e293b', wing: '#09090b', stripe: '#f59e0b' }, // Ночной графит + золото
+  { main: '#991b1b', wing: '#1e293b', stripe: '#f8fafc' }, // Пилотажный красный + белый
+  { main: '#0369a1', wing: '#0f172a', stripe: '#38bdf8' }, // Морской шторм + голубой
+  { main: '#334155', wing: '#0f172a', stripe: '#10b981' }, // Тактический сланец + изумруд
+  { main: '#713f12', wing: '#27272a', stripe: '#fde047' }, // Бронзовый хищник
+  { main: '#18181b', wing: '#09090b', stripe: '#ef4444' }, // Чёрный стелс + алый
+  { main: '#0f172a', wing: '#1d4ed8', stripe: '#00e5ff' }  // Кибер-неон будущего
+);
+
 const AIRCRAFT_DB = BASE_NAMES.map((name, i) => {
   const price = i === 0 ? 0 : Math.round(1200 * Math.pow(i, 1.68) / 50) * 50;
   const maxHp = Math.round(100 + i * 7.2);
@@ -272,34 +287,29 @@ const AIRCRAFT_DB = BASE_NAMES.map((name, i) => {
   const isProp = i < 5;
   const isLaser = i >= 65;
 
-  let shape = 0;
-  let twinEngine = false;
-  let color = '#64748b';
-  let wingColor = '#334155';
+  let shape = i % 5;
+  let twinEngine = i >= 12 && (i % 3 !== 0);
 
-  if (isProp) {
-    shape = 0; color = '#3f6212'; wingColor = '#1a2e05';
-  } else if (name.includes('F-14') || name.includes('МиГ-23') || name.includes('B-1B') || name.includes('Ту-160')) {
-    shape = 2; twinEngine = true;
-    color = name.includes('Ту-160') ? '#f8fafc' : '#64748b';
-    wingColor = name.includes('Ту-160') ? '#cbd5e1' : '#334155';
-  } else if (name.includes('Беркут') || name.includes('X-29')) {
-    shape = 3; twinEngine = true; color = '#1e293b'; wingColor = '#991b1b';
-  } else if (name.includes('B-2') || name.includes('F-117') || name.includes('TR-3B') || name.includes('Avenger')) {
-    shape = 5; twinEngine = true; color = '#111827'; wingColor = '#030712';
-  } else if (name.includes('SR-71') || name.includes('Darkstar') || name.includes('МиГ-31') || name.includes('XB-70')) {
-    shape = 6; twinEngine = true; color = '#18181b'; wingColor = '#09090b';
-  } else if (name.includes('Rafale') || name.includes('Typhoon') || name.includes('Gripen') || name.includes('МиГ-21') || name.includes('J-20') || name.includes('J-10')) {
-    shape = 4; twinEngine = !name.includes('Gripen') && !name.includes('МиГ-21'); color = '#718096'; wingColor = '#4a5568';
-  } else if (i >= 52) {
-    shape = 7; twinEngine = true; color = '#0f172a'; wingColor = '#0284c7';
-  } else if (name.includes('Су-') || name.includes('F-15') || name.includes('F-22') || name.includes('МиГ-29') || name.includes('МиГ-35') || name.includes('F/A-18') || name.includes('YF-23')) {
-    shape = 1; twinEngine = true; color = '#526d82'; wingColor = '#27374d';
-  }
+  if (isProp) { shape = 0; twinEngine = (i === 4); }
+  else if (name.includes('F-14') || name.includes('МиГ-23') || name.includes('B-1B') || name.includes('Ту-160')) { shape = 2; twinEngine = true; }
+  else if (name.includes('Беркут') || name.includes('X-29')) { shape = 3; twinEngine = true; }
+  else if (name.includes('B-2') || name.includes('F-117') || name.includes('TR-3B') || name.includes('Avenger')) { shape = 5; twinEngine = true; }
+  else if (name.includes('SR-71') || name.includes('Darkstar') || name.includes('МиГ-31') || name.includes('XB-70')) { shape = 6; twinEngine = true; }
+  else if (name.includes('Rafale') || name.includes('Typhoon') || name.includes('Gripen') || name.includes('МиГ-21') || name.includes('J-20') || name.includes('J-10')) { shape = 4; }
+  else if (i >= 52) { shape = 7; twinEngine = true; }
+  else if (name.includes('Су-') || name.includes('F-15') || name.includes('F-22') || name.includes('МиГ-29') || name.includes('F/A-18')) { shape = 1; twinEngine = true; }
 
-  return { id: i, name, price, maxHp, maxMissiles, speed, mult, shape, twinEngine, isProp, isLaser, color, wingColor };
+  // Подбираем уникальную комбинацию палитры, камуфляжа и обвеса для каждого из 70 самолётов!
+  const pal = LIVERY_PALETTES.at((i * 5 + Math.floor(i / 4)) % LIVERY_PALETTES.length);
+  const color = name.includes('Ту-160') ? '#f8fafc' : pal.main;
+  const wingColor = name.includes('Ту-160') ? '#cbd5e1' : pal.wing;
+  const stripeColor = pal.stripe;
+  const wingSpan = 0.92 + ((i * 7) % 5) * 0.045; // Индивидуальный размах крыльев (от 0.92 до 1.10)
+  const hasTanks = !isProp && shape !== 5 && (i % 3 === 1); // Подвесные топливные баки у каждого 3-го
+  const camoType = i % 4; // 0: чистый, 1: пятна, 2: полосы на крыльях, 3: двойной нос
+
+  return { id: i, name, price, maxHp, maxMissiles, speed, mult, shape, twinEngine, isProp, isLaser, color, wingColor, stripeColor, wingSpan, hasTanks, camoType };
 });
-
 const SAVE_KEY = 'wargames_sky_combat_final_v1';
 let saveData = {
   coins: 0,
@@ -400,6 +410,98 @@ document.querySelectorAll('.filter-btn').forEach(btn => {
 });
 document.getElementById('shop-search').addEventListener('input', renderShop);
 
+const previewCache = {};
+function getPlanePreview(p) {
+  if (previewCache[p.id]) return previewCache[p.id];
+  const c = document.createElement('canvas');
+  c.width = 130; c.height = 76;
+  const g = c.getContext('2d');
+
+  g.fillStyle = '#071320';
+  g.fillRect(0, 0, 130, 76);
+  g.strokeStyle = 'rgba(0, 255, 136, 0.14)';
+  g.lineWidth = 1;
+  g.beginPath(); g.arc(65, 38, 28, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); g.moveTo(0, 38); g.lineTo(130, 38); g.moveTo(65, 0); g.lineTo(65, 76); g.stroke();
+
+  g.save();
+  g.translate(65, 40);
+  g.rotate(-0.42);
+  g.scale(0.86, 0.86);
+
+  const mainCol = p.color || '#64748b';
+  const subCol = p.wingColor || '#334155';
+  const stripe = p.stripeColor || '#ffd000';
+  const span = p.wingSpan || 1.0;
+
+  // Крылья с индивидуальным размахом
+  g.save();
+  g.scale(span, 1);
+  g.fillStyle = subCol;
+  g.beginPath();
+  if (p.shape === 2) { g.moveTo(0, -6); g.lineTo(-38, 8); g.lineTo(-34, 16); g.lineTo(0, 14); g.lineTo(34, 16); g.lineTo(38, 8); }
+  else if (p.shape === 3) { g.moveTo(0, 6); g.lineTo(-36, -15); g.lineTo(-30, -4); g.lineTo(0, 16); g.lineTo(30, -4); g.lineTo(36, -15); }
+  else if (p.shape === 4) { g.moveTo(0, -18); g.lineTo(-36, 18); g.lineTo(36, 18); }
+  else if (p.shape === 5) { g.moveTo(0, -30); g.lineTo(-42, 14); g.lineTo(-22, 20); g.lineTo(0, 14); g.lineTo(22, 20); g.lineTo(42, 14); }
+  else if (p.shape === 6) { g.moveTo(0, -22); g.lineTo(-32, 22); g.lineTo(32, 22); }
+  else if (p.shape === 7) { g.moveTo(0, -14); g.lineTo(-40, 8); g.lineTo(-30, 22); g.lineTo(0, 15); g.lineTo(30, 22); g.lineTo(40, 8); }
+  else { g.moveTo(0, -6); g.lineTo(-36, 14); g.lineTo(-31, 21); g.lineTo(0, 13); g.lineTo(31, 21); g.lineTo(36, 14); }
+  g.closePath(); g.fill();
+
+  // Уникальные полосы / опознавательные знаки на крыльях
+  g.fillStyle = stripe;
+  g.beginPath(); g.arc(-20, 9, 2.6, 0, Math.PI * 2); g.arc(20, 9, 2.6, 0, Math.PI * 2); g.fill();
+  if (p.camoType === 2 || p.shape === 7) {
+    g.strokeStyle = stripe; g.lineWidth = 1.4; g.stroke();
+  }
+  if (p.hasTanks) {
+    g.fillStyle = mainCol;
+    g.fillRect(-16, 2, 2.6, 12); g.fillRect(13.4, 2, 2.6, 12);
+  }
+  g.restore();
+
+  if (p.shape === 6) { g.fillStyle = '#09090b'; g.fillRect(-19, -4, 4.5, 25); g.fillRect(14.5, -4, 4.5, 25); }
+
+  if (p.shape !== 5) {
+    g.fillStyle = subCol;
+    g.beginPath(); g.moveTo(0, 17); g.lineTo(-16, 29); g.lineTo(16, 29); g.closePath(); g.fill();
+  }
+
+  const noseLen = p.shape === 6 ? -42 : -35;
+  g.fillStyle = mainCol;
+  g.beginPath();
+  g.moveTo(0, noseLen); g.quadraticCurveTo(9, -10, 7, 25); g.lineTo(-7, 25); g.quadraticCurveTo(-9, -10, 0, noseLen);
+  g.closePath(); g.fill();
+
+  // Уникальный носовой конус или полоса на фюзеляже
+  if (p.camoType === 3) {
+    g.fillStyle = stripe;
+    g.beginPath(); g.moveTo(0, noseLen); g.lineTo(3.5, noseLen + 11); g.lineTo(-3.5, noseLen + 11); g.closePath(); g.fill();
+  } else if (p.camoType === 1) {
+    g.fillStyle = 'rgba(0,0,0,0.28)';
+    g.beginPath(); g.ellipse(-2, 4, 3.5, 7, 0.3, 0, Math.PI * 2); g.fill();
+  }
+
+  g.fillStyle = p.shape === 7 ? '#00e5ff' : (p.camoType === 2 ? stripe : '#ffd700');
+  g.beginPath(); g.ellipse(0, -12, 3.4, 8.5, 0, 0, Math.PI * 2); g.fill();
+
+  if (p.isProp) {
+    g.strokeStyle = '#e2e8f0'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(-16, noseLen - 1); g.lineTo(16, noseLen - 1); g.stroke();
+  } else {
+    g.fillStyle = '#ff9500';
+    if (p.twinEngine) {
+      g.beginPath(); g.moveTo(-5, 25); g.lineTo(-3.5, 33); g.lineTo(-2, 25); g.fill();
+      g.beginPath(); g.moveTo(2, 25); g.lineTo(3.5, 33); g.lineTo(5, 25); g.fill();
+    } else {
+      g.beginPath(); g.moveTo(-3, 25); g.lineTo(0, 33); g.lineTo(3, 25); g.fill();
+    }
+  }
+  g.restore();
+
+  previewCache[p.id] = c.toDataURL();
+  return previewCache[p.id];
+}
 function renderShop() {
   document.getElementById('shop-coins').innerText = saveData.coins;
   const q = document.getElementById('shop-search').value.toLowerCase();
@@ -424,7 +526,14 @@ function renderShop() {
       btnHtml = '<button class="buy-btn" style="background:' + (canBuy ? '#00d4ff' : '#334155') + ';color:' + (canBuy ? '#000' : '#94a3b8') + ';" onclick="buyPlane(' + p.id + ')">КУПИТЬ: ' + p.price + ' 💰</button>';
     }
 
-    card.innerHTML = '<div><h4>#' + (p.id + 1) + ' ' + p.name + '</h4><div class="plane-stats">Броня: ' + p.maxHp + ' | Ракеты: ' + p.maxMissiles + '<br>Скорость: Mach ' + p.speed + '<br><span style="color:#ffd000;">Доход монет: ×' + p.mult + '</span></div></div>' + btnHtml;
+     const imgUrl = getPlanePreview(p);
+    card.innerHTML =
+      '<div>' +
+      '<img src="' + imgUrl + '" style="width:100%; height:76px; object-fit:cover; border-radius:6px; border:1px solid rgba(0,255,136,0.3); margin-bottom:6px; display:block;">' +
+      '<h4>#' + (p.id + 1) + ' ' + p.name + '</h4>' +
+      '<div class="plane-stats">Броня: ' + p.maxHp + ' | Ракеты: ' + p.maxMissiles + '<br>Скорость: Mach ' + p.speed + '<br><span style="color:#ffd000;">Доход монет: ×' + p.mult + '</span></div>' +
+      '</div>' + btnHtml;
+
     list.appendChild(card);
   });
 }
@@ -751,7 +860,7 @@ function drawTopPlane(x, y, scale, color, wingColor, shape, hpRatio, isEnemy, ti
   ctx.fill();
   if (shape === 6) { ctx.fillStyle = '#09090b'; ctx.fillRect(-20, -4, 5, 28); }
   if (shape === 7) { ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1.5; ctx.stroke(); }
-  ctx.fillStyle = isEnemy ? '#ff3b30' : '#00d4ff';
+  ctx.fillStyle = isEnemy ? '#ff3b30' : ((cfg && cfg.stripeColor) ? cfg.stripeColor : '#00d4ff');
   ctx.beginPath(); ctx.arc(-20, 8, 2.3, 0, Math.PI * 2); ctx.fill();
   if (!isEnemy && Math.floor(frame / 14) % 2 === 0) {
     ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(-33, 14, 2.4, 0, Math.PI * 2); ctx.fill();
@@ -768,7 +877,7 @@ function drawTopPlane(x, y, scale, color, wingColor, shape, hpRatio, isEnemy, ti
     ctx.fill();
     if (shape === 6) { ctx.fillStyle = '#09090b'; ctx.fillRect(15, -4, 5, 28); }
     if (shape === 7) { ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1.5; ctx.stroke(); }
-    ctx.fillStyle = isEnemy ? '#ff3b30' : '#00d4ff';
+    ctx.fillStyle = isEnemy ? '#ff3b30' : ((cfg && cfg.stripeColor) ? cfg.stripeColor : '#00d4ff');
     ctx.beginPath(); ctx.arc(20, 8, 2.3, 0, Math.PI * 2); ctx.fill();
     if (!isEnemy && Math.floor(frame / 14) % 2 === 0) {
       ctx.fillStyle = '#00ff88'; ctx.beginPath(); ctx.arc(33, 14, 2.4, 0, Math.PI * 2); ctx.fill();
@@ -856,7 +965,7 @@ function drawTopPlane(x, y, scale, color, wingColor, shape, hpRatio, isEnemy, ti
       ctx.fillRect(-5.5 + bodyShift - tilt * 4, 13, 2.4, 16);
       ctx.fillRect(3.1 + bodyShift - tilt * 4, 13, 2.4, 16);
       // Красные/белые тактические полосы на вершинах килей
-      ctx.fillStyle = isEnemy ? '#ff3b30' : '#00d4ff';
+      ctx.fillStyle = isEnemy ? '#ff3b30' : ((cfg && cfg.stripeColor) ? cfg.stripeColor : '#00d4ff');
       ctx.fillRect(-5.5 + bodyShift - tilt * 4, 13, 2.4, 3);
       ctx.fillRect(3.1 + bodyShift - tilt * 4, 13, 2.4, 3);
     } else {
