@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>War-Games: Sky Combat</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: #070d14; font-family: 'Courier New', Courier, monospace; color: #fff; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #splash-screen {
+    position: fixed; inset: 0; background: radial-gradient(circle at center, #112236 0%, #05090f 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100;
+    transition: opacity 0.5s ease;
+  }
+  #splash-logo {
+    font-size: 38px; font-weight: 900; letter-spacing: 5px; color: #00ff88;
+    text-shadow: 0 0 18px rgba(0, 255, 136, 0.8), 0 0 40px rgba(0, 255, 136, 0.4);
+    margin-bottom: 22px; text-transform: lowercase;
+  }
+  #loader-wrap {
+    width: 260px; height: 12px; background: rgba(255,255,255,0.1);
+    border: 1px solid #00ff88; border-radius: 6px; overflow: hidden; padding: 2px;
+  }
+  #loader-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #00c6ff, #00ff88); border-radius: 4px; transition: width 0.1s linear; }
+  #loader-text { margin-top: 10px; font-size: 12px; color: #8be9fd; }
+
+  #ui-layer {
+    position: absolute; inset: 0; pointer-events: none;
+    display: flex; flex-direction: column; justify-content: space-between; padding: 12px;
+  }
+  .top-bar { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+  .stat-box {
+    background: rgba(8, 20, 32, 0.78); border: 1px solid rgba(0, 255, 136, 0.45);
+    padding: 6px 10px; border-radius: 8px; font-size: 12px; color: #00ff88; font-weight: bold;
+  }
+  .top-actions { display: flex; gap: 6px; pointer-events: auto; }
+  .icon-btn {
+    background: rgba(8, 24, 38, 0.85); border: 1.5px solid #00ff88; color: #00ff88;
+    padding: 7px 10px; border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer;
+  }
+  .icon-btn:active { transform: scale(0.93); }
+  #shop-open-btn { border-color: #ffd000; color: #ffd000; }
+  #hof-open-btn { border-color: #00d4ff; color: #00d4ff; }
+
+  #level-progress-wrap {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    width: 185px; text-align: center; pointer-events: none;
+  }
+  #level-progress-label { font-size: 10px; color: #8be9fd; font-weight: bold; margin-bottom: 3px; }
+  #level-progress-bar {
+    position: relative; width: 100%; height: 8px; background: rgba(8, 20, 32, 0.85);
+    border: 1px solid rgba(0, 255, 136, 0.55); border-radius: 5px; overflow: hidden;
+  }
+  #level-progress-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #00c6ff, #00ff88); transition: width 0.25s ease; }
+  .wave-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.65); z-index: 2; }
+
+  #boss-hud { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); width: 210px; display: none; text-align: center; }
+  #boss-hp-bar { width: 100%; height: 9px; background: rgba(255,0,0,0.25); border: 1px solid #ff3b30; border-radius: 4px; overflow: hidden; }
+  #boss-hp-fill { width: 100%; height: 100%; background: #ff3b30; }
+
+  .controls-bottom { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; padding-bottom: 6px; }
+  .btn-group { display: flex; gap: 9px; pointer-events: auto; align-items: flex-end; }
+  .game-btn {
+    width: 60px; height: 60px; border-radius: 50%; border: 2px solid rgba(0, 255, 136, 0.75);
+    background: rgba(6, 22, 34, 0.75); color: #00ff88; font-weight: bold; font-size: 11px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .game-btn.active, .game-btn:active { background: rgba(0, 255, 136, 0.35); transform: scale(0.92); }
+  .btn-fire { border-color: #ff3b30; color: #ff3b30; width: 72px; height: 72px; font-size: 12px; }
+  .btn-gun { border-color: #ffd000; color: #ffd000; width: 64px; height: 64px; }
+  .btn-ab { border-color: #ff9500; color: #ff9500; }
+  .btn-ab.active { background: rgba(255, 149, 0, 0.45); }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(5, 11, 20, 0.92);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 20; padding: 16px; text-align: center;
+  }
+  .modal h2 { font-size: 24px; color: #00ff88; margin-bottom: 8px; }
+  .primary-btn {
+    padding: 13px 34px; font-size: 17px; font-weight: bold; color: #050c16; background: #00ff88;
+    border: none; border-radius: 8px; cursor: pointer; margin-top: 12px;
+  }
+  .close-btn { background: #ff3b30; color: #fff; border: none; padding: 8px 18px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+
+  #shop-modal, #hof-modal { display: none; justify-content: flex-start; padding-top: 20px; }
+  .shop-header { width: 100%; max-width: 600px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .shop-controls { width: 100%; max-width: 600px; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  #shop-search {
+    flex: 1; min-width: 140px; padding: 8px; border-radius: 6px; border: 1px solid #00ff88;
+    background: #0b1929; color: #fff; font-family: inherit; touch-action: auto; user-select: text; -webkit-user-select: text;
+  }
+  .filter-btn { padding: 7px 10px; border-radius: 6px; border: 1px solid #00ff88; background: #0b1929; color: #00ff88; font-size: 12px; }
+  .filter-btn.active { background: #00ff88; color: #050c16; font-weight: bold; }
+  #shop-list {
+    width: 100%; max-width: 600px; flex: 1; overflow-y: auto; display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; padding-bottom: 20px; touch-action: pan-y;
+  }
+  .plane-item {
+    background: rgba(14, 30, 48, 0.9); border: 1.5px solid rgba(0, 255, 136, 0.35);
+    border-radius: 8px; padding: 10px; text-align: left; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .plane-item.equipped { border-color: #ffd000; }
+  .plane-item h4 { font-size: 13px; color: #fff; margin-bottom: 4px; }
+  .plane-stats { font-size: 11px; color: #9be7c4; line-height: 1.35; margin-bottom: 8px; }
+  .buy-btn { width: 100%; padding: 6px; border: none; border-radius: 5px; font-weight: bold; font-size: 12px; cursor: pointer; }
+
+  .hof-box { width: 100%; max-width: 480px; background: rgba(12, 26, 42, 0.95); border: 1px solid #00d4ff; border-radius: 10px; padding: 14px; text-align: left; margin-top: 10px; }
+  .hof-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 13px; }
+  #pilot-name-input {
+    padding: 7px; border-radius: 5px; border: 1px solid #00d4ff; background: #071320; color: #fff;
+    width: 170px; touch-action: auto; user-select: text; -webkit-user-select: text;
+  }
+  #wave-banner {
+    position: absolute; top: 32%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 26px; font-weight: bold; color: #ffd000; text-shadow: 0 0 15px #ff6b00;
+    pointer-events: none; opacity: 0; transition: opacity 0.4s;
+  }
+</style>
+</head>
+<body>
+
+<div id="splash-screen">
+  <div id="splash-logo">war-games</div>
+  <div id="loader-wrap"><div id="loader-fill"></div></div>
+  <div id="loader-text">ЗАГРУЗКА АВИАБАЗЫ... 0%</div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+<div id="wave-banner">УРОВЕНЬ 1 — ВОЛНА 1/5</div>
+<div id="missile-warn" style="display:none; position:absolute; top:22%; left:50%; transform:translate(-50%,-50%); color:#ff3b30; font-weight:bold; font-size:15px; text-shadow:0 0 10px #000; pointer-events:none;">⚠️ ВНИМАНИЕ: РАКЕТА! ЖМИ ЛТЦ (Q)</div>
+
+<div id="ui-layer">
+  <div class="top-bar">
+    <div class="stat-box">
+      <div>СЧЁТ: <span id="score-val">0</span> | 💰 <span id="coins-val">0</span></div>
+      <div>БРОНЯ: <span id="hp-val">100</span>% | УР.<span id="lvl-val">1</span> (<span id="wave-val">1</span>/5)</div>
+      <div id="combo-hud" style="display:none; margin-top:26px; color:#ff9500; font-size:12px;">
+        🔥 COMBO ×<span id="combo-val">2</span>
+        <div style="width:100%; height:4px; background:rgba(255,255,255,0.15); border-radius:2px; margin-top:2px; overflow:hidden;">
+          <div id="combo-bar" style="width:100%; height:100%; background:#ff9500;"></div>
+        </div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="hof-open-btn">🏆</button>
+      <button class="icon-btn" id="shop-open-btn">🛒</button>
+      <button class="icon-btn" id="sound-btn">🔇</button>
+      <button class="icon-btn" id="pause-btn">⏸</button>
+    </div>
+  </div>
+
+  <div id="level-progress-wrap">
+    <div id="level-progress-label">УРОВЕНЬ 1 • ВОЛНА 1 ИЗ 5</div>
+    <div id="level-progress-bar">
+      <div id="level-progress-fill"></div>
+      <div class="wave-tick" style="left: 20%;"></div>
+      <div class="wave-tick" style="left: 40%;"></div>
+      <div class="wave-tick" style="left: 60%;"></div>
+      <div class="wave-tick" style="left: 80%; background: #ff3b30; width: 2.5px;"></div>
+    </div>
+  </div>
+
+  <div id="boss-hud">
+    <div id="boss-title" style="color:#ff3b30; font-size:11px; font-weight:bold; margin-bottom:2px;">БОСС УРОВНЯ</div>
+    <div id="boss-hp-bar"><div id="boss-hp-fill"></div></div>
+  </div>
+
+  <div class="controls-bottom">
+    <div class="btn-group">
+      <button class="game-btn btn-ab" id="btn-ab">ФОРСАЖ</button>
+      <button class="game-btn" id="btn-flare">ЛТЦ (Q)</button>
+    </div>
+    <div class="btn-group">
+      <button class="game-btn btn-gun" id="btn-gun">ПУШКА (E)</button>
+      <button class="game-btn btn-fire" id="btn-fire">РАКЕТА (F)</button>
+    </div>
+  </div>
+</div>
+
+<div id="start-modal" class="modal">
+  <h2>WAR-GAMES: SKY COMBAT</h2>
+  <p style="font-size:13px; color:#a8ffcb; max-width:340px; line-height:1.4; margin:8px 0;">
+    Води пальцем по экрану (или W/S/A/D), набивай комбо ×5, уводи ракеты Боссов ловушками (Q) и собери коллекцию из 70 самолётов!
+  </p>
+  <div style="font-size:12px; color:#ffd000; margin-bottom:6px;">Текущий борт: <span id="current-plane-label">Ил-2 Штурмовик</span></div>
+  <button class="primary-btn" id="play-btn">ВЗЛЁТ</button>
+</div>
+
+<div id="pause-modal" class="modal" style="display:none;">
+  <h2>⏸ ПАУЗА</h2>
+  <p style="font-size:13px; color:#a8ffcb; margin:8px 0;">Бой приостановлен. Прогресс и монеты в безопасности.</p>
+  <button class="primary-btn" id="resume-btn">ПРОДОЛЖИТЬ</button>
+  <button class="close-btn" id="quit-menu-btn" style="margin-top:12px; padding:10px 24px;">ВЫЙТИ В МЕНЮ</button>
+</div>
+
+<div id="shop-modal" class="modal">
+  <div class="shop-header">
+    <h2>🛒 АНГАР (70 БОРТОВ)</h2>
+    <div style="color:#ffd000; font-weight:bold;">💰 <span id="shop-coins">0</span></div>
+    <button class="close-btn" id="shop-close-btn">✕</button>
+  </div>
+  <div class="shop-controls">
+    <input type="text" id="shop-search" placeholder="Поиск самолёта...">
+    <button class="filter-btn active" data-filter="all">Все</button>
+    <button class="filter-btn" data-filter="owned">Купленные</button>
+    <button class="filter-btn" data-filter="avail">Доступные</button>
+  </div>
+  <div id="shop-list"></div>
+</div>
+
+<div id="hof-modal" class="modal">
+  <div class="shop-header">
+    <h2>🏆 ЗАЛ СЛАВЫ</h2>
+    <button class="close-btn" id="hof-close-btn">✕</button>
+  </div>
+  <div style="margin-bottom:8px; font-size:13px;">
+    Позывной: <input type="text" id="pilot-name-input" maxlength="14" value="Ас-Пилот">
+  </div>
+  <div class="hof-box" id="hof-content"></div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+window.addEventListener('resize', resize);
+resize();
+
+let loadPct = 0;
+const loadTimer = setInterval(() => {
+  loadPct += 10;
+  if (loadPct > 100) loadPct = 100;
+  document.getElementById('loader-fill').style.width = loadPct + '%';
+  document.getElementById('loader-text').innerText = "ЗАГРУЗКА АВИАБАЗЫ... " + loadPct + "%";
+  if (loadPct === 100) {
+    clearInterval(loadTimer);
+    setTimeout(() => {
+      const sp = document.getElementById('splash-screen');
+      sp.style.opacity = '0';
+      setTimeout(() => sp.style.display = 'none', 450);
+    }, 250);
+  }
+}, 80);
+
+const BASE_NAMES = new Array(
+  "Ил-2 Штурмовик", "Як-3", "Spitfire Mk.IX", "P-51D Mustang", "F4U Corsair",
+  "МиГ-15бис", "F-86 Sabre", "МиГ-21бис", "F-4 Phantom II", "МиГ-23МЛД",
+  "F-16 Viper", "МиГ-29 Fulcrum", "F/A-18 Hornet", "МиГ-35", "Dassault Rafale",
+  "Eurofighter Typhoon", "Saab JAS 39 Gripen", "Су-27 Flanker", "F-15 Eagle", "J-10 Vigorous Dragon",
+  "Су-30СМ", "F-14 Tomcat", "МиГ-31 Foxhound", "Су-34 Fullback", "F-15EX Eagle II",
+  "Су-35С", "J-16 Red Eagle", "F-35A Lightning II", "KF-21 Boramae", "TF-X Kaan",
+  "Mitsubishi X-2", "F-22 Raptor", "J-20 Mighty Dragon", "Су-57 Felon", "Су-47 Беркут",
+  "YF-23 Black Widow II", "F-117 Nighthawk", "SR-71 Blackbird", "B-1B Lancer", "Ту-160 Белый лебедь",
+  "B-2 Spirit", "B-21 Raider", "X-29 Forward Wing", "Su-37 Terminator", "MiG 1.44 MFI",
+  "F-15 S/MTD", "X-32 JSF", "J-31 Gyrfalcon", "Checkmate Su-75", "Tempest 6-Gen",
+  "NGAD Prototype", "F/A-XX Stealth", "X-02S Strike Wyvern", "ADF-01 FALKEN", "ADFX-01 Morgan",
+  "CFA-44 Nosferatu", "XFA-27 Scarface", "ADF-11F Raven", "YR-99 Forneus", "X-49 Night Raven",
+  "SR-72 Darkstar", "МиГ-41 ПАК ДП", "Aurora TR-3B", "Х-90 Комета", "A-12 Avenger II",
+  "Valkyrie XB-70", "Quark Laser Drone", "Hyperion X-100", "Omega Starfighter", "Aether-X Laser Prototype"
+);
+
+const AIRCRAFT_DB = BASE_NAMES.map((name, i) => {
+  const price = i === 0 ? 0 : Math.round(1200 * Math.pow(i, 1.68) / 50) * 50;
+  const maxHp = Math.round(100 + i * 7.2);
+  const maxMissiles = Math.min(24, 6 + Math.floor(i / 3.5));
+  const speed = +(1.2 + i * 0.06).toFixed(2);
+  const mult = +(1.0 + i * 0.09).toFixed(1);
+  const isProp = i < 5;
+  const isLaser = i >= 65;
+
+  let shape = 0;
+  let twinEngine = false;
+  let color = '#64748b';
+  let wingColor = '#334155';
+
+  if (isProp) {
+    shape = 0; color = '#3f6212'; wingColor = '#1a2e05';
+  } else if (name.includes('F-14') || name.includes('МиГ-23') || name.includes('B-1B') || name.includes('Ту-160')) {
+    shape = 2; twinEngine = true;
+    color = name.includes('Ту-160') ? '#f8fafc' : '#64748b';
+    wingColor = name.includes('Ту-160') ? '#cbd5e1' : '#334155';
+  } else if (name.includes('Беркут') || name.includes('X-29')) {
+    shape = 3; twinEngine = true; color = '#1e293b'; wingColor = '#991b1b';
+  } else if (name.includes('B-2') || name.includes('F-117') || name.includes('TR-3B') || name.includes('Avenger')) {
+    shape = 5; twinEngine = true; color = '#111827'; wingColor = '#030712';
+  } else if (name.includes('SR-71') || name.includes('Darkstar') || name.includes('МиГ-31') || name.includes('XB-70')) {
+    shape = 6; twinEngine = true; color = '#18181b'; wingColor = '#09090b';
+  } else if (name.includes('Rafale') || name.includes('Typhoon') || name.includes('Gripen') || name.includes('МиГ-21') || name.includes('J-20') || name.includes('J-10')) {
+    shape = 4; twinEngine = !name.includes('Gripen') && !name.includes('МиГ-21'); color = '#718096'; wingColor = '#4a5568';
+  } else if (i >= 52) {
+    shape = 7; twinEngine = true; color = '#0f172a'; wingColor = '#0284c7';
+  } else if (name.includes('Су-') || name.includes('F-15') || name.includes('F-22') || name.includes('МиГ-29') || name.includes('МиГ-35') || name.includes('F/A-18') || name.includes('YF-23')) {
+    shape = 1; twinEngine = true; color = '#526d82'; wingColor = '#27374d';
+  }
+
+  return { id: i, name, price, maxHp, maxMissiles, speed, mult, shape, twinEngine, isProp, isLaser, color, wingColor };
+});
+
+const SAVE_KEY = 'wargames_sky_combat_final_v1';
+let saveData = {
+  coins: 0,
+  owned: new Array(1).fill(0),
+  equipped: 0,
+  pilotName: 'Ас-Пилот',
+  bestScore: 0,
+  bestCoins: 0,
+  bestTime: 0,
+  savedLevel: 1,
+  leaderboard: new Array()
+};
+
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      saveData = Object.assign(saveData, parsed);
+      if (!Array.isArray(saveData.owned) || saveData.owned.length === 0) saveData.owned = new Array(1).fill(0);
+      if (!Array.isArray(saveData.leaderboard)) saveData.leaderboard = new Array();
+    }
+  } catch (e) {}
+  const inp = document.getElementById('pilot-name-input');
+  if (inp) inp.value = saveData.pilotName;
+  updateTopUI();
+}
+function writeSave() {
+  if (saveData.coins > saveData.bestCoins) saveData.bestCoins = saveData.coins;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (e) {}
+  updateTopUI();
+}
+
+document.getElementById('pilot-name-input').addEventListener('input', e => {
+  saveData.pilotName = e.target.value.trim() || 'Ас-Пилот';
+  writeSave();
+  renderHoF();
+});
+
+let audioCtx = null, soundOn = false, engOsc = null, engGain = null;
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  engOsc = audioCtx.createOscillator();
+  engOsc.type = 'sawtooth'; engOsc.frequency.value = 60;
+  const flt = audioCtx.createBiquadFilter();
+  flt.type = 'lowpass'; flt.frequency.value = 170;
+  engGain = audioCtx.createGain(); engGain.gain.value = 0.03;
+  engOsc.connect(flt); flt.connect(engGain); engGain.connect(audioCtx.destination);
+  engOsc.start();
+}
+
+function sfx(type) {
+  if (!soundOn || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.connect(g); g.connect(audioCtx.destination);
+  if (type === 'gun') {
+    o.type = 'square'; o.frequency.setValueAtTime(240, t); o.frequency.exponentialRampToValueAtTime(65, t + 0.06);
+    g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.06);
+    o.start(t); o.stop(t + 0.06);
+  } else if (type === 'msl') {
+    o.type = 'triangle'; o.frequency.setValueAtTime(650, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.35);
+    g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.35);
+    o.start(t); o.stop(t + 0.35);
+  } else if (type === 'exp') {
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(20, t + 0.5);
+    g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.5);
+    o.start(t); o.stop(t + 0.5);
+  } else if (type === 'flare') {
+    o.type = 'sine'; o.frequency.setValueAtTime(1100, t); o.frequency.exponentialRampToValueAtTime(380, t + 0.14);
+    g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.14);
+    o.start(t); o.stop(t + 0.14);
+  } else if (type === 'coin') {
+    o.type = 'sine'; o.frequency.setValueAtTime(680, t); o.frequency.setValueAtTime(980, t + 0.08);
+    g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.01, t + 0.2);
+    o.start(t); o.stop(t + 0.2);
+  }
+}
+
+document.getElementById('sound-btn').addEventListener('click', () => {
+  initAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  soundOn = !soundOn;
+  document.getElementById('sound-btn').innerText = soundOn ? '🔊' : '🔇';
+  if (!soundOn && engGain) engGain.gain.value = 0;
+});
+
+let currentFilter = 'all';
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    renderShop();
+  });
+});
+document.getElementById('shop-search').addEventListener('input', renderShop);
+
+function renderShop() {
+  document.getElementById('shop-coins').innerText = saveData.coins;
+  const q = document.getElementById('shop-search').value.toLowerCase();
+  const list = document.getElementById('shop-list');
+  list.innerHTML = '';
+
+  AIRCRAFT_DB.forEach(p => {
+    const isOwned = saveData.owned.includes(p.id);
+    if (q && !p.name.toLowerCase().includes(q)) return;
+    if (currentFilter === 'owned' && !isOwned) return;
+    if (currentFilter === 'avail' && (isOwned || saveData.coins < p.price)) return;
+
+    const card = document.createElement('div');
+    card.className = 'plane-item' + (saveData.equipped === p.id ? ' equipped' : '');
+    let btnHtml = '';
+    if (saveData.equipped === p.id) {
+      btnHtml = '<button class="buy-btn" style="background:#ffd000;color:#000;">ВЫБРАН</button>';
+    } else if (isOwned) {
+      btnHtml = '<button class="buy-btn" style="background:#00ff88;color:#000;" onclick="equipPlane(' + p.id + ')">ВЗЯТЬ В БОЙ</button>';
+    } else {
+      const canBuy = saveData.coins >= p.price;
+      btnHtml = '<button class="buy-btn" style="background:' + (canBuy ? '#00d4ff' : '#334155') + ';color:' + (canBuy ? '#000' : '#94a3b8') + ';" onclick="buyPlane(' + p.id + ')">КУПИТЬ: ' + p.price + ' 💰</button>';
+    }
+
+    card.innerHTML = '<div><h4>#' + (p.id + 1) + ' ' + p.name + '</h4><div class="plane-stats">Броня: ' + p.maxHp + ' | Ракеты: ' + p.maxMissiles + '<br>Скорость: Mach ' + p.speed + '<br><span style="color:#ffd000;">Доход монет: ×' + p.mult + '</span></div></div>' + btnHtml;
+    list.appendChild(card);
+  });
+}
+
+window.buyPlane = function(id) {
+  const p = AIRCRAFT_DB.at(id);
+  if (saveData.coins >= p.price && !saveData.owned.includes(id)) {
+    saveData.coins -= p.price;
+    saveData.owned.push(id);
+    saveData.equipped = id;
+    sfx('coin');
+    writeSave();
+    renderShop();
+  }
+};
+
+window.equipPlane = function(id) {
+  if (saveData.owned.includes(id)) {
+    saveData.equipped = id;
+    writeSave();
+renderShop();
+}
+};
+function recordFlight(finalScore, finalTime, planeName) {
+  if (finalScore <= 0) return;
+  if (!Array.isArray(saveData.leaderboard)) saveData.leaderboard = new Array();
+
+  const pName = (saveData.pilotName || 'Ас-Пилот').trim();
+  const existing = saveData.leaderboard.find(item => item.name.toLowerCase() === pName.toLowerCase());
+
+  if (existing) {
+    // Обновляем запись игрока, если он побил свой прошлый рекорд!
+    if (finalScore >= existing.score) {
+      existing.score = finalScore;
+      existing.time = finalTime;
+      existing.plane = planeName;
+    }
+  } else {
+    saveData.leaderboard.push({
+      name: pName,
+      score: finalScore,
+      time: finalTime,
+      plane: planeName
+    });
+  }
+
+  saveData.leaderboard.sort((a, b) => b.score - a.score);
+  if (saveData.leaderboard.length > 10) saveData.leaderboard.length = 10;
+  writeSave();
+}
+function renderHoF() {
+  const fmtTime = s => Math.floor(s / 60) + "м " + (s % 60) + "с";
+  const box = document.getElementById('hof-content');
+  const list = saveData.leaderboard || new Array();
+
+  let rowsHtml = '';
+  if (list.length === 0) {
+    rowsHtml = '<div style="color:#94a3b8; font-size:12px; padding:10px 0;">Пока нет рекордов. Сделай первый боевой вылет!</div>';
+  } else {
+    list.forEach((item, index) => {
+      const medal = index === 0 ? '🥇 ' : (index === 1 ? '🥈 ' : (index === 2 ? '🥉 ' : (index + 1) + '. '));
+      rowsHtml += '<div class="hof-row"><span>' + medal + '<b>' + item.name + '</b> <span style="color:#8be9fd; font-size:11px;">(' + item.plane + ')</span></span><span>' + item.score + ' оч. | ' + fmtTime(item.time) + '</span></div>';
+    });
+  }
+
+  box.innerHTML =
+    '<div style="color:#ffd000; font-weight:bold; margin-bottom:6px;">🏆 ТОП-10 ЛУЧШИХ ВЫЛЕТОВ</div>' +
+    rowsHtml +
+    '<div style="color:#00ff88; font-size:11px; margin-top:10px;">Меняй позывной сверху перед вылетом, чтобы соревноваться с друзьями на одном устройстве!</div>';
+}
+let paused = false;
+document.getElementById('shop-open-btn').addEventListener('click', () => { paused = true; renderShop(); document.getElementById('shop-modal').style.display = 'flex'; });
+document.getElementById('shop-close-btn').addEventListener('click', () => { document.getElementById('shop-modal').style.display = 'none'; paused = false; });
+document.getElementById('hof-open-btn').addEventListener('click', () => { paused = true; renderHoF(); document.getElementById('hof-modal').style.display = 'flex'; });
+document.getElementById('hof-close-btn').addEventListener('click', () => { document.getElementById('hof-modal').style.display = 'none'; paused = false; });
+
+function togglePause() {
+  if (!running) return;
+  paused = !paused;
+  document.getElementById('pause-modal').style.display = paused ? 'flex' : 'none';
+  if (soundOn && engGain) engGain.gain.value = paused ? 0 : (player.ab ? 0.08 : 0.03);
+}
+document.getElementById('pause-btn').addEventListener('click', togglePause);
+document.getElementById('resume-btn').addEventListener('click', togglePause);
+document.getElementById('quit-menu-btn').addEventListener('click', () => {
+  paused = false; running = false; comboCount = 0; comboTimer = 0;
+  document.getElementById('pause-modal').style.display = 'none';
+  document.getElementById('boss-hud').style.display = 'none';
+  if (soundOn && engGain) engGain.gain.value = 0;
+  document.querySelector('#start-modal h2').innerText = 'WAR-GAMES: SKY COMBAT';
+  document.getElementById('play-btn').innerText = 'ВЗЛЁТ';
+  document.getElementById('start-modal').style.display = 'flex';
+  updateTopUI();
+});
+let running = false, score = 0, level = 1, wave = 1, enemiesLeftInWave = 5, totalEnemiesInWave = 5;
+let comboCount = 0, comboTimer = 0;
+let frame = 0, runSeconds = 0, shake = 0, worldDistance = 0;
+let keys = {}, gunHold = false, gunTimer = 0;
+
+const player = {
+  x: W / 2, y: H * 0.78, targetX: W / 2, targetY: H * 0.78,
+  hp: 100, maxHp: 100, missiles: 6, maxMissiles: 6,   reload: 0, missileCd: 0,
+  ab: false, tilt: 0, crashing: false, crashTimer: 0
+};
+
+let clouds = new Array(), bullets = new Array(), missiles = new Array(), enemyBullets = new Array();
+let enemies = new Array(), particles = new Array(), flares = new Array(), debris = new Array();
+let shockwaves = new Array(), shellCasings = new Array(), craters = new Array(), enemyMissiles = new Array();
+let pilotChute = null, boss = null;
+
+const ENEMY_TYPES = new Array(
+  { name: 'Перехватчик', color: '#7f9eb2', wing: '#526d82', hpMult: 1, speed: 2.5, shape: 0 },
+  { name: 'Пустынный ударник', color: '#c29b61', wing: '#8c6b3b', hpMult: 1.4, speed: 2.0, shape: 1 },
+  { name: 'Лесной штурмовик', color: '#3b5e3c', wing: '#263e27', hpMult: 1.9, speed: 1.7, shape: 2 },
+  { name: 'Ночной стелс', color: '#1e2229', wing: '#111317', hpMult: 1.6, speed: 2.9, shape: 3 },
+  { name: 'Элитный ас', color: '#b8292f', wing: '#d4af37', hpMult: 2.3, speed: 2.6, shape: 4 }
+);
+
+const BOSS_NAMES = new Array('ЛЕТАЮЩАЯ КРЕПОСТЬ', 'СТЕЛС-БОМБАРДИРОВЩИК', 'ВОЗДУШНЫЙ АВИАНОСЕЦ');
+
+function initSky() {
+  clouds = new Array();
+  for (let i = 0; i < 10; i++) {
+    clouds.push({ x: Math.random() * W, y: Math.random() * H, r: 45 + Math.random() * 65, sp: 1.2 + Math.random() * 1.5 });
+  }
+}
+
+function showBanner(text) {
+  const b = document.getElementById('wave-banner');
+  b.innerText = text;
+  b.style.opacity = '1';
+  setTimeout(() => b.style.opacity = '0', 2000);
+}
+
+function startLevelWave() {
+  saveData.savedLevel = level;
+  writeSave();
+  showBanner("УРОВЕНЬ " + level + " — ВОЛНА " + wave + "/5");
+  if (wave === 5) {
+    const bType = (level - 1) % 3;
+    const maxHp = 15 + level * 5;
+    boss = { x: W / 2, y: -90, vx: 1.8, hp: maxHp, maxHp, type: bType, name: BOSS_NAMES.at(bType), shoot: 55 };
+    document.getElementById('boss-title').innerText = boss.name;
+    document.getElementById('boss-hud').style.display = 'block';
+    document.getElementById('boss-hp-fill').style.width = '100%';
+    enemiesLeftInWave = 1;
+    totalEnemiesInWave = 1;
+  } else {
+    enemiesLeftInWave = 4 + wave + Math.floor(level * 1.1);
+    totalEnemiesInWave = enemiesLeftInWave;
+  }
+}
+
+function startGame() {
+  const cfg = AIRCRAFT_DB.at(saveData.equipped);
+  player.maxHp = cfg.maxHp; player.hp = cfg.maxHp;
+  player.maxMissiles = cfg.maxMissiles; player.missiles = cfg.maxMissiles;
+  player.x = W / 2; player.y = H * 0.78; player.targetX = player.x; player.targetY = player.y;
+  player.ab = false; player.crashing = false; player.crashTimer = 0;
+  score = 0; comboCount = 0; comboTimer = 0;
+  level = saveData.savedLevel || 1; wave = 1; runSeconds = 0; boss = null; pilotChute = null;
+  document.getElementById('boss-hud').style.display = 'none';
+  enemies = new Array(); bullets = new Array(); missiles = new Array(); enemyBullets = new Array();
+  particles = new Array(); flares = new Array(); debris = new Array(); shockwaves = new Array();
+  shellCasings = new Array(); craters = new Array(); enemyMissiles = new Array();
+  initSky();
+  running = true;
+  paused = false;
+  startLevelWave();
+}
+
+document.getElementById('play-btn').addEventListener('click', () => {
+  document.getElementById('start-modal').style.display = 'none';
+  if (!audioCtx) { initAudio(); soundOn = true; document.getElementById('sound-btn').innerText = '🔊'; }
+  startGame();
+});
+
+canvas.addEventListener('touchstart', e => {
+  if (!running || paused) return;
+  const touch = e.touches.item(0);
+  player.targetX = touch.clientX;
+  player.targetY = touch.clientY - 40;
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+  if (!running || paused) return;
+  e.preventDefault();
+  const touch = e.touches.item(0);
+  player.targetX = touch.clientX;
+  player.targetY = touch.clientY - 40;
+}, { passive: false });
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
+  keys[e.code] = true;
+  if (!running || paused) return;
+  if (e.code === 'Space' || e.code === 'KeyF') fireMissile();
+  if (e.code === 'KeyQ') dropFlares();
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') toggleAB();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+function toggleAB() {
+  player.ab = !player.ab;
+  document.getElementById('btn-ab').classList.toggle('active', player.ab);
+}
+document.getElementById('btn-ab').addEventListener('click', toggleAB);
+
+function dropFlares() {
+  sfx('flare');
+  for (let i = 0; i < 6; i++) {
+    flares.push({ x: player.x + (Math.random() - 0.5) * 30, y: player.y + 20, vx: (Math.random() - 0.5) * 5, vy: 3 + Math.random() * 2, life: 55 });
+  }
+}
+document.getElementById('btn-flare').addEventListener('click', dropFlares);
+
+function fireMissile() {
+    if (player.missiles <= 0 || player.crashing || player.missileCd > 0) return;
+  player.missileCd = 180; // КД ровно 5 секунд (300 кадров при 60 FPS)
+  player.missiles--;
+  sfx('msl');
+  let target = enemies.reduce((best, en) => (!best || Math.hypot(en.x - player.x, en.y - player.y) < Math.hypot(best.x - player.x, best.y - player.y)) ? en : best, null);
+  if (!target && boss) target = boss;
+  missiles.push({ x: player.x, y: player.y - 25, vx: 0, vy: -12, target });
+}
+document.getElementById('btn-fire').addEventListener('click', fireMissile);
+
+const btnGun = document.getElementById('btn-gun');
+btnGun.addEventListener('touchstart', e => { e.preventDefault(); gunHold = true; btnGun.classList.add('active'); });
+btnGun.addEventListener('touchend', () => { gunHold = false; btnGun.classList.remove('active'); });
+btnGun.addEventListener('mousedown', () => gunHold = true);
+window.addEventListener('mouseup', () => gunHold = false);
+function drawTopPlane(x, y, scale, color, wingColor, shape, hpRatio, isEnemy, tilt, cfg) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (isEnemy) ctx.rotate(Math.PI);
+
+  const mainCol = (!isEnemy && cfg && cfg.color) ? cfg.color : color;
+  const subCol = (!isEnemy && cfg && cfg.wingColor) ? cfg.wingColor : wingColor;
+  const isTwin = (!isEnemy && cfg && cfg.twinEngine) || (isEnemy && shape === 1);
+
+  const altShift = (!isEnemy && player.ab) ? 20 : 0;
+  ctx.save();
+  ctx.translate(34 + altShift - tilt * 12, 44 + altShift);
+  ctx.scale(scale * (1 - Math.abs(tilt) * 0.25), scale);
+  ctx.fillStyle = (!isEnemy && player.ab) ? 'rgba(0, 0, 0, 0.22)' : 'rgba(0, 0, 0, 0.34)';
+  ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(30, 12); ctx.lineTo(0, 26); ctx.lineTo(-30, 12); ctx.closePath(); ctx.fill();
+  ctx.restore();
+
+  const isDarkWeather = ((level - 1) % 4 === 2) || (level % 3 === 0);
+  if (!isEnemy && isDarkWeather && running && !player.crashing) {
+    const beamGrad = ctx.createLinearGradient(0, -35, 0, -210);
+    beamGrad.addColorStop(0, 'rgba(220, 248, 255, 0.36)');
+    beamGrad.addColorStop(1, 'rgba(220, 248, 255, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath(); ctx.moveTo(-4, -35); ctx.lineTo(-48, -210); ctx.lineTo(48, -210); ctx.lineTo(4, -35); ctx.closePath(); ctx.fill();
+  }
+
+  const leftScale = 1 + tilt * 0.28;
+  const rightScale = 1 - tilt * 0.28;
+  ctx.scale(scale, scale);
+
+  const wingWobble = hpRatio < 0.75 ? Math.sin(frame * 0.45) * 0.14 : 0;
+  const wingBroken = hpRatio < 0.5;
+  const sweepBack = (!isEnemy && shape === 2 && player.ab) ? 14 : 0;
+
+  const buildWingPath = (dir) => {
+    ctx.beginPath();
+    if (shape === 2) {
+      ctx.moveTo(dir * 5, -6);
+      ctx.lineTo(dir * (40 - sweepBack * 0.7), 6 + sweepBack);
+      ctx.lineTo(dir * (36 - sweepBack * 0.7), 15 + sweepBack);
+      ctx.lineTo(dir * 5, 14);
+    } else if (shape === 3) {
+      ctx.moveTo(dir * 4, 6);
+      ctx.lineTo(dir * 38, -16);
+      ctx.lineTo(dir * 32, -5);
+      ctx.lineTo(dir * 4, 16);
+    } else if (shape === 4) {
+      ctx.moveTo(dir * 3, -18);
+      ctx.lineTo(dir * 38, 18);
+      ctx.lineTo(dir * 4, 22);
+    } else if (shape === 5) {
+      ctx.moveTo(0, -32);
+      ctx.lineTo(dir * 46, 14);
+      ctx.lineTo(dir * 26, 22);
+      ctx.lineTo(dir * 12, 16);
+      ctx.lineTo(0, 24);
+    } else if (shape === 6) {
+      ctx.moveTo(dir * 3, -22);
+      ctx.lineTo(dir * 34, 24);
+      ctx.lineTo(dir * 4, 26);
+    } else if (shape === 7) {
+      ctx.moveTo(dir * 4, -14);
+      ctx.lineTo(dir * 42, 8);
+      ctx.lineTo(dir * 32, 24);
+      ctx.lineTo(dir * 14, 16);
+      ctx.lineTo(dir * 4, 24);
+    } else if (shape === 1) {
+      ctx.moveTo(dir * 5, -10);
+      ctx.lineTo(dir * 39, 14);
+      ctx.lineTo(dir * 33, 22);
+      ctx.lineTo(dir * 6, 18);
+    } else {
+      ctx.moveTo(dir * 4, -4);
+      ctx.lineTo(dir * 35, 14);
+      ctx.lineTo(dir * 30, 21);
+      ctx.lineTo(dir * 4, 13);
+    }
+    ctx.closePath();
+  };
+
+  ctx.save();
+  ctx.scale(Math.max(0.45, leftScale), 1);
+  ctx.rotate(wingWobble);
+  ctx.fillStyle = tilt > 0.2 ? mainCol : subCol;
+  buildWingPath(-1);
+  ctx.fill();
+  if (shape === 6) { ctx.fillStyle = '#09090b'; ctx.fillRect(-20, -4, 5, 28); }
+  if (shape === 7) { ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  ctx.fillStyle = isEnemy ? '#ff3b30' : '#00d4ff';
+  ctx.beginPath(); ctx.arc(-20, 8, 2.3, 0, Math.PI * 2); ctx.fill();
+  if (!isEnemy && Math.floor(frame / 14) % 2 === 0) {
+    ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(-33, 14, 2.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.scale(Math.max(0.45, rightScale), 1);
+  ctx.fillStyle = tilt < -0.2 ? mainCol : subCol;
+  if (wingBroken) {
+    ctx.beginPath(); ctx.moveTo(4, -4); ctx.lineTo(16, 6); ctx.lineTo(12, 12); ctx.lineTo(4, 12); ctx.closePath(); ctx.fill();
+  } else {
+    buildWingPath(1);
+    ctx.fill();
+    if (shape === 6) { ctx.fillStyle = '#09090b'; ctx.fillRect(15, -4, 5, 28); }
+    if (shape === 7) { ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    ctx.fillStyle = isEnemy ? '#ff3b30' : '#00d4ff';
+    ctx.beginPath(); ctx.arc(20, 8, 2.3, 0, Math.PI * 2); ctx.fill();
+    if (!isEnemy && Math.floor(frame / 14) % 2 === 0) {
+      ctx.fillStyle = '#00ff88'; ctx.beginPath(); ctx.arc(33, 14, 2.4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  if (!isEnemy && cfg && player.missiles > 0 && shape !== 5) {
+    ctx.fillStyle = '#e2e8f0';
+    if (player.missiles >= 1) ctx.fillRect(-18 * leftScale, -2, 2.2, 11);
+    if (player.missiles >= 2 && !wingBroken) ctx.fillRect(16 * rightScale, -2, 2.2, 11);
+    if (player.missiles >= 3) ctx.fillRect(-26 * leftScale, 2, 2.2, 11);
+    if (player.missiles >= 4 && !wingBroken) ctx.fillRect(24 * rightScale, 2, 2.2, 11);
+  }
+
+  if (shape === 1 || shape === 3 || shape === 4 || shape === 7) {
+    ctx.fillStyle = subCol;
+    ctx.beginPath();
+    ctx.moveTo(-4, -18); ctx.lineTo(-15 * leftScale, -10); ctx.lineTo(-4, -11);
+    ctx.moveTo(4, -18); ctx.lineTo(15 * rightScale, -10); ctx.lineTo(4, -11);
+    ctx.closePath(); ctx.fill();
+  }
+
+  if (shape !== 5) {
+    ctx.fillStyle = subCol;
+    ctx.beginPath(); ctx.moveTo(-4, 18); ctx.lineTo(-17 * leftScale, 31); ctx.lineTo(17 * rightScale, 31); ctx.lineTo(4, 18); ctx.closePath(); ctx.fill();
+  }
+
+    // --- ОБЪЁМНЫЙ ФЮЗЕЛЯЖ С ВОЗДУХОЗАБОРНИКАМИ И РАСШИВКОЙ ---
+  const bodyShift = tilt * 3.5;
+  const noseLen = shape === 6 ? -46 : -38;
+
+  // Боковые воздухозаборники и наплывы крыла (LEX) для реактивных бортов
+  if (!cfg || !cfg.isProp) {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-10 + bodyShift * 0.8, -6, 4.5, 14);
+    ctx.fillRect(5.5 + bodyShift * 0.8, -6, 4.5, 14);
+    // Светлая окантовка воздухозаборников
+    ctx.fillStyle = subCol;
+    ctx.beginPath();
+    ctx.moveTo(-6 + bodyShift, -16); ctx.lineTo(-11 + bodyShift, -4); ctx.lineTo(-7 + bodyShift, 10);
+    ctx.moveTo(6 + bodyShift, -16); ctx.lineTo(11 + bodyShift, -4); ctx.lineTo(7 + bodyShift, 10);
+    ctx.fill();
+  }
+
+  // Основной корпус с объёмным градиентом
+  const bodyGrad = ctx.createLinearGradient(-9 + bodyShift, 0, 9 + bodyShift, 0);
+  bodyGrad.addColorStop(0, subCol); bodyGrad.addColorStop(0.5, mainCol); bodyGrad.addColorStop(1, subCol);
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.moveTo(bodyShift * 0.5, noseLen);
+  ctx.quadraticCurveTo(10 + bodyShift, -12, 8 + bodyShift, 27);
+  ctx.lineTo(-8 + bodyShift, 27);
+  ctx.quadraticCurveTo(-10 + bodyShift, -12, bodyShift * 0.5, noseLen);
+  ctx.closePath(); ctx.fill();
+
+  // Тактические камуфляжные пятна на фюзеляже
+  if (shape !== 5 && shape !== 6) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+    ctx.beginPath(); ctx.ellipse(bodyShift - 2, 0, 4, 8, 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(bodyShift + 3, 13, 3.5, 6, -0.35, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Технологическая расшивка швов обшивки и лючков
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(-6 + bodyShift, -2); ctx.lineTo(6 + bodyShift, -2);
+  ctx.moveTo(-7 + bodyShift, 11); ctx.lineTo(7 + bodyShift, 11);
+  ctx.moveTo(bodyShift * 0.8, -24); ctx.lineTo(bodyShift, 25);
+  ctx.stroke();
+
+  // Радиопрозрачный носовой обтекатель радара (конус)
+  ctx.fillStyle = shape === 5 ? '#1e293b' : '#0f172a';
+  ctx.beginPath();
+  ctx.moveTo(bodyShift * 0.5, noseLen);
+  ctx.lineTo(bodyShift * 0.7 + 3.2, noseLen + 11);
+  ctx.lineTo(bodyShift * 0.7 - 3.2, noseLen + 11);
+  ctx.closePath(); ctx.fill();
+
+  // Вертикальные хвостовые кили
+  if (shape !== 5) {
+    ctx.fillStyle = '#0f172a';
+    if (isTwin) {
+      ctx.fillRect(-5.5 + bodyShift - tilt * 4, 13, 2.4, 16);
+      ctx.fillRect(3.1 + bodyShift - tilt * 4, 13, 2.4, 16);
+      // Красные/белые тактические полосы на вершинах килей
+      ctx.fillStyle = isEnemy ? '#ff3b30' : '#00d4ff';
+      ctx.fillRect(-5.5 + bodyShift - tilt * 4, 13, 2.4, 3);
+      ctx.fillRect(3.1 + bodyShift - tilt * 4, 13, 2.4, 3);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(bodyShift, 10); ctx.lineTo(bodyShift - tilt * 8, 29); ctx.lineTo(bodyShift + 2.2, 29);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  if (isEnemy) {
+    ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = '#ffd000'; ctx.fillRect(-34, 12, 5, 4); ctx.fillRect(29, 12, 5, 4);
+  }
+
+  // Детализированный фонарь кабины пилота с переплётом рамы и подсветкой приборов
+  if (isEnemy || !player.crashing) {
+    const cx = bodyShift * 1.15;
+    // Зелёное свечение приборной панели внутри кабины
+    if (!isEnemy) {
+      ctx.fillStyle = 'rgba(0, 255, 136, 0.35)';
+      ctx.beginPath(); ctx.arc(cx, -18, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    const glass = ctx.createLinearGradient(-4 + cx, -21, 4 + cx, -5);
+    glass.addColorStop(0, isEnemy ? '#ff3b30' : (shape === 7 ? '#00e5ff' : '#ffd700'));
+    glass.addColorStop(1, '#0d1b2a');
+    ctx.fillStyle = glass;
+    ctx.beginPath(); ctx.ellipse(cx, -13, 3.8, 10, 0, 0, Math.PI * 2); ctx.fill();
+    // Металлический переплёт фонаря кабины (дуга)
+    ctx.strokeStyle = subCol; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(cx - 3.6, -13); ctx.lineTo(cx + 3.6, -13); ctx.stroke();
+    // Блик стекла
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+    ctx.beginPath(); ctx.ellipse(cx - 1.2, -16, 1.1, 4.2, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  if (!isEnemy && cfg && cfg.isProp) {
+    const propW = 14 + Math.sin(frame * 1.4) * 12;
+    ctx.strokeStyle = 'rgba(220, 230, 240, 0.75)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(-propW, noseLen - 1); ctx.lineTo(propW, noseLen - 1); ctx.stroke();
+  } else {
+    const isAB = !isEnemy && player.ab;
+    const fl = isAB ? 32 + Math.random() * 14 : 11 + Math.random() * 5;
+    ctx.fillStyle = isAB ? (shape === 7 ? '#00ffff' : 'rgba(0, 229, 255, 0.85)') : '#ff9500';
+    if (isTwin) {
+      ctx.beginPath(); ctx.moveTo(-6 + bodyShift, 27); ctx.lineTo(-4 + bodyShift, 27 + fl); ctx.lineTo(-2 + bodyShift, 27); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(2 + bodyShift, 27); ctx.lineTo(4 + bodyShift, 27 + fl); ctx.lineTo(6 + bodyShift, 27); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.moveTo(-4 + bodyShift, 27); ctx.lineTo(bodyShift, 27 + fl); ctx.lineTo(4 + bodyShift, 27); ctx.closePath(); ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}
+
+function update() {
+  if (!running || paused) return;
+  frame++;
+  if (frame % 60 === 0) {
+    runSeconds++;
+    if (runSeconds > saveData.bestTime) { saveData.bestTime = runSeconds; writeSave(); }
+  }
+
+  if (player.hp <= 0) {
+    if (!player.crashing) {
+      player.crashing = true;
+      comboCount = 0;
+      comboTimer = 0;
+      player.crashTimer = 100;
+      explode(player.x, player.y, 28);
+      pilotChute = { x: player.x, y: player.y - 10, vy: -1.8, vx: 1.4, timer: 0 };
+    }
+    player.crashTimer--;
+    player.y += 1.4;
+    player.x += Math.sin(frame * 0.2) * 2.2;
+    player.tilt += 0.35;
+    particles.push({ x: player.x, y: player.y, vx: (Math.random() - 0.5) * 2, vy: -1.5, life: 35, color: '#ff4500', size: 6 });
+    particles.push({ x: player.x, y: player.y, vx: (Math.random() - 0.5) * 1.5, vy: -1, life: 45, color: 'rgba(25,25,25,0.85)', size: 8 });
+
+    if (player.crashTimer <= 0) {
+      running = false;
+      player.crashing = false;
+      explode(player.x, player.y, 45);
+      shockwaves.push({ x: player.x, y: player.y, r: 10, alpha: 1.0 });
+            recordFlight(score, runSeconds, AIRCRAFT_DB.at(saveData.equipped).name);
+if (score > saveData.bestScore) saveData.bestScore = score;
+      writeSave();
+      document.querySelector('#start-modal h2').innerText = 'БОРТ УНИЧТОЖЕН';
+      document.getElementById('play-btn').innerText = 'НОВЫЙ ВЫЛЕТ';
+      document.getElementById('start-modal').style.display = 'flex';
+    }
+    updateTopUI();
+    return;
+  }
+
+  const cfg = AIRCRAFT_DB.at(saveData.equipped);
+  const spdMult = player.ab ? 1.8 : 1.0;
+
+  if (soundOn && engOsc) {
+    engOsc.frequency.value = player.ab ? 115 : 65;
+    engGain.gain.value = player.ab ? 0.08 : 0.03;
+  }
+
+  const kSpd = 6.5;
+  if (keys['KeyW'] || keys['ArrowUp']) player.targetY -= kSpd;
+  if (keys['KeyS'] || keys['ArrowDown']) player.targetY += kSpd;
+  if (keys['KeyA'] || keys['ArrowLeft']) player.targetX -= kSpd;
+  if (keys['KeyD'] || keys['ArrowRight']) player.targetX += kSpd;
+
+  player.targetX = Math.max(35, Math.min(W - 35, player.targetX));
+  player.targetY = Math.max(65, Math.min(H - 85, player.targetY));
+
+const dx = player.targetX - player.x;
+const dy = player.targetY - player.y;
+player.x += dx * 0.18;
+player.y += dy * 0.18;
+player.tilt = Math.max(-1, Math.min(1, dx * 0.04));
+  // Таймер КД 5 секунд после пуска ракеты
+  const fireBtn = document.getElementById('btn-fire');
+  if (player.missileCd > 0) {
+    player.missileCd--;
+    if (fireBtn) {
+      fireBtn.style.opacity = '0.45';
+      fireBtn.innerText = 'КД: ' + Math.ceil(player.missileCd / 60) + 'с';
+    }
+  } else if (fireBtn) {
+    fireBtn.style.opacity = '1';
+    fireBtn.innerText = 'РАКЕТА (F)';
+  }
+
+  // Пополнение запаса ракет на борту (раз в 4 секунды)
+  if (player.missiles < player.maxMissiles) {
+    player.reload++;
+    if (player.reload > 240) { player.missiles++; player.reload = 0; }
+  }
+if (gunTimer > 0) gunTimer--;
+if ((gunHold || keys['KeyE']) && gunTimer === 0) {
+gunTimer = 5;
+sfx('gun');
+bullets.push({ x: player.x - 10, y: player.y - 18, vy: -16 });
+bullets.push({ x: player.x + 10, y: player.y - 18, vy: -16 });
+}
+const pRatio = player.hp / player.maxHp;
+if (pRatio < 0.75 && frame % 3 === 0) {
+particles.push({ x: player.x - 12, y: player.y + 10, vx: (Math.random() - 0.5) * 1.5, vy: 3, life: 25, color: pRatio < 0.35 ? '#ff5500' : '#94a3b8', size: pRatio < 0.35 ? 6 : 4 });
+}
+for (let c of clouds) {
+c.y += c.sp * spdMult;
+if (c.y - c.r > H) { c.y = -c.r; c.x = Math.random() * W; }
+}
+if (!boss && enemiesLeftInWave > 0 && frame % Math.max(35, 85 - level * 4) === 0) {
+enemiesLeftInWave--;
+const maxIdx = Math.min(ENEMY_TYPES.length - 1, Math.floor((level + wave) / 2));
+const t = ENEMY_TYPES.at(Math.floor(Math.random() * (maxIdx + 1)));
+const hp = Math.round((1.2 + level * 0.22) * t.hpMult);
+enemies.push({
+x: 45 + Math.random() * (W - 90), y: -45,
+vx: (Math.random() - 0.5) * 2.2, vy: t.speed + level * 0.1,
+hp, maxHp: hp, type: t, shoot: 55 + Math.random() * 50
+});
+}
+if (!boss && enemiesLeftInWave === 0 && enemies.length === 0) {
+wave++;
+if (wave > 5) {
+wave = 1;
+level++;
+saveData.savedLevel = level;
+saveData.coins += Math.round(150 * level * cfg.mult);
+sfx('coin');
+}
+writeSave();
+startLevelWave();
+}
+if (boss) {
+if (boss.y < 115) boss.y += 1.5;
+boss.x += boss.vx;
+if (boss.x < 95 || boss.x > W - 95) boss.vx *= -1;
+boss.shoot--;
+if (boss.shoot <= 0) {
+boss.shoot = Math.max(40, 80 - level * 3);
+enemyBullets.push({ x: boss.x - 35, y: boss.y + 25, vx: (player.x - boss.x) * 0.015, vy: 5.2 });
+enemyBullets.push({ x: boss.x + 35, y: boss.y + 25, vx: (player.x - boss.x) * 0.015, vy: 5.2 });
+if (Math.random() < 0.65) {
+enemyMissiles.push({ x: boss.x, y: boss.y + 35, vx: 0, vy: 4.5, life: 240 });
+}
+}
+}
+for (let i = enemies.length - 1; i >= 0; i--) {
+let en = enemies.at(i);
+en.x += en.vx; en.y += en.vy;
+if (en.x < 35 || en.x > W - 35) en.vx *= -1;
+en.shoot--;
+if (en.shoot <= 0 && en.y < player.y - 80) {
+en.shoot = 100;
+enemyBullets.push({ x: en.x, y: en.y + 20, vx: (player.x - en.x) * 0.012, vy: 5.0 });
+}
+if (en.y > H + 50) enemies.splice(i, 1);
+}
+for (let i = bullets.length - 1; i >= 0; i--) {
+let b = bullets.at(i); b.y += b.vy;
+let hit = false;
+for (let j = enemies.length - 1; j >= 0; j--) {
+let en = enemies.at(j);
+if (Math.hypot(b.x - en.x, b.y - en.y) < 26) {
+en.hp -= 0.45; hit = true;
+if (en.hp <= 0) killEnemy(j);
+break;
+}
+}
+if (!hit && boss && Math.hypot(b.x - boss.x, b.y - boss.y) < 65) {
+boss.hp -= 0.4; hit = true; damageBoss();
+}
+if (hit || b.y < -20) bullets.splice(i, 1);
+}
+  // Умное самонаведение ракет: разворот носом на цель и перенацеливание в воздухе!
+  for (let i = missiles.length - 1; i >= 0; i--) {
+    let m = missiles.at(i);
+
+    // Если старая цель уже уничтожена или улетела — ищем новую ближайшую цель прямо в полёте
+    if (!m.target || (!enemies.includes(m.target) && m.target !== boss)) {
+      m.target = enemies.reduce((best, en) => (!best || Math.hypot(en.x - m.x, en.y - m.y) < Math.hypot(best.x - m.x, best.y - m.y)) ? en : best, null);
+      if (!m.target && boss) m.target = boss;
+    }
+
+    // Плавный разворот ракеты к цели по дуге (работает и по X, и по Y!)
+    if (m.target) {
+      const targetAng = Math.atan2(m.target.y - m.y, m.target.x - m.x);
+      const curAng = Math.atan2(m.vy, m.vx);
+      let diff = targetAng - curAng;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      const newAng = curAng + Math.max(-0.14, Math.min(0.14, diff)); // Скорость доворота ракеты
+      const mSpd = 12.5;
+      m.vx = Math.cos(newAng) * mSpd;
+      m.vy = Math.sin(newAng) * mSpd;
+    }
+
+    m.x += m.vx;
+    m.y += m.vy;
+
+    let hit = false;
+    for (let j = enemies.length - 1; j >= 0; j--) {
+      let en = enemies.at(j);
+      if (Math.hypot(m.x - en.x, m.y - en.y) < 34) {
+        en.hp -= 1.8;
+        hit = true;
+        explode(m.x, m.y, 12);
+        if (en.hp <= 0) killEnemy(j);
+        break;
+      }
+    }
+    if (!hit && boss && Math.hypot(m.x - boss.x, m.y - boss.y) < 68) {
+      boss.hp -= 1.8;
+      hit = true;
+      explode(m.x, m.y, 14);
+      damageBoss();
+    }
+    if (!hit && (m.y < -30 || m.y > H + 40 || m.x < -40 || m.x > W + 40)) {
+      if (m.y < 15) {
+        craters.push({ x: m.x, y: m.y + 20, alpha: 0.85 });
+        explode(m.x, m.y, 8);
+      }
+      missiles.splice(i, 1);
+      continue;
+    }
+    if (hit) missiles.splice(i, 1);
+  }
+  for (let i = enemyBullets.length - 1; i >= 0; i--) {
+    let eb = enemyBullets.at(i);
+    eb.x += eb.vx;
+    eb.y += eb.vy;
+    if (!player.crashing && Math.hypot(eb.x - player.x, eb.y - player.y) < 22) {
+      player.hp -= Math.ceil(player.maxHp * 0.15);
+      explode(player.x, player.y, 14);
+      debris.push({ x: player.x, y: player.y, vx: (Math.random() - 0.5) * 5, vy: 3, rot: 0, life: 40 });
+      enemyBullets.splice(i, 1);
+      continue;
+    }
+    if (eb.y > H + 20 || eb.y < -40 || eb.x < -40 || eb.x > W + 40) enemyBullets.splice(i, 1);
+  }
+
+for (let i = enemyMissiles.length - 1; i >= 0; i--) {
+let em = enemyMissiles.at(i);
+em.life--;
+let targetX = player.x, targetY = player.y;
+if (flares.length > 0) { targetX = flares.at(0).x; targetY = flares.at(0).y; }
+const ang = Math.atan2(targetY - em.y, targetX - em.x);
+em.vx += Math.cos(ang) * 0.24; em.vy += Math.sin(ang) * 0.24;
+const spd = Math.hypot(em.vx, em.vy);
+if (spd > 5.4) { em.vx = (em.vx / spd) * 5.4; em.vy = (em.vy / spd) * 5.4; }
+em.x += em.vx; em.y += em.vy;
+if (flares.length > 0 && Math.hypot(em.x - flares.at(0).x, em.y - flares.at(0).y) < 25) {
+explode(em.x, em.y, 12); enemyMissiles.splice(i, 1); continue;
+}
+if (!player.crashing && Math.hypot(em.x - player.x, em.y - player.y) < 24) {
+player.hp -= Math.ceil(player.maxHp * 0.30); explode(player.x, player.y, 22); enemyMissiles.splice(i, 1); continue;
+}
+if (em.life <= 0 || em.y > H + 40 || em.y < -60) enemyMissiles.splice(i, 1);
+}
+const mWarn = document.getElementById('missile-warn');
+if (mWarn) mWarn.style.display = (enemyMissiles.length > 0 && frame % 16 < 10) ? 'block' : 'none';
+for (let i = flares.length - 1; i >= 0; i--) { let f = flares.at(i); f.x += f.vx; f.y += f.vy; f.life--; if (f.life <= 0) flares.splice(i, 1); }
+for (let i = particles.length - 1; i >= 0; i--) { let p = particles.at(i); p.x += p.vx; p.y += p.vy; p.life--; if (p.life <= 0) particles.splice(i, 1); }
+for (let i = debris.length - 1; i >= 0; i--) { let d = debris.at(i); d.x += d.vx; d.y += d.vy; d.rot += 0.2; d.life--; if (d.life <= 0) debris.splice(i, 1); }
+if (comboTimer > 0) {
+comboTimer--;
+if (comboTimer <= 0) comboCount = 0;
+}
+updateTopUI();
+}
+function killEnemy(idx) {
+  const en = enemies.at(idx);
+  const cfg = AIRCRAFT_DB.at(saveData.equipped);
+  explode(en.x, en.y, 20);
+  comboCount = Math.min(5, comboCount + 1);
+  comboTimer = 210;
+  const comboMult = Math.max(1, comboCount);
+  score += Math.round(100 * en.type.hpMult * comboMult);
+  saveData.coins += Math.round(25 * en.type.hpMult * cfg.mult * comboMult);
+  if (score > saveData.bestScore) saveData.bestScore = score;
+  writeSave();
+  enemies.splice(idx, 1);
+}
+
+function damageBoss() {
+  if (!boss) return;
+  document.getElementById('boss-hp-fill').style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + '%';
+  if (boss.hp <= 0) {
+    const cfg = AIRCRAFT_DB.at(saveData.equipped);
+    explode(boss.x, boss.y, 45);
+    score += 1000 * level;
+    saveData.coins += Math.round(300 * level * cfg.mult);
+    boss = null;
+    document.getElementById('boss-hud').style.display = 'none';
+    writeSave();
+  }
+}
+
+function explode(x, y, count) {
+  sfx('exp'); shake = 8;
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 5;
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 24, color: i % 2 === 0 ? '#ff5500' : '#ffd000', size: 4 + Math.random() * 5 });
+  }
+}
+
+function updateTopUI() {
+  const sVal = document.getElementById('score-val');
+  const cVal = document.getElementById('coins-val');
+  const hVal = document.getElementById('hp-val');
+  const lVal = document.getElementById('lvl-val');
+  const wVal = document.getElementById('wave-val');
+  const pLbl = document.getElementById('current-plane-label');
+  if (sVal) sVal.innerText = score;
+  if (cVal) cVal.innerText = saveData.coins;
+  if (hVal) hVal.innerText = Math.max(0, Math.round((player.hp / player.maxHp) * 100));
+  if (lVal) lVal.innerText = level;
+  if (wVal) wVal.innerText = wave;
+  if (pLbl) pLbl.innerText = AIRCRAFT_DB.at(saveData.equipped).name + " (Ур. " + (saveData.savedLevel || 1) + ")";
+
+  const cHud = document.getElementById('combo-hud');
+  const cNum = document.getElementById('combo-val');
+  const cBar = document.getElementById('combo-bar');
+  if (cHud && cNum && cBar) {
+    if (comboCount >= 2 && comboTimer > 0) {
+      cHud.style.display = 'block';
+      cNum.innerText = comboCount;
+      const col = comboCount >= 5 ? '#ff3b30' : (comboCount >= 3 ? '#ffd000' : '#ff9500');
+      cHud.style.color = col;
+      cBar.style.background = col;
+      cBar.style.width = Math.round((comboTimer / 210) * 100) + '%';
+    } else {
+      cHud.style.display = 'none';
+    }
+  }
+}
+
+function drawGround() {
+  const theme = (level - 1) % 4;
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  if (theme === 0) { bgGrad.addColorStop(0, '#122b1e'); bgGrad.addColorStop(0.5, '#1b3d2b'); bgGrad.addColorStop(1, '#0f2419'); }
+  else if (theme === 1) { bgGrad.addColorStop(0, '#331d14'); bgGrad.addColorStop(0.5, '#522c1b'); bgGrad.addColorStop(1, '#26140d'); }
+  else if (theme === 2) { bgGrad.addColorStop(0, '#050912'); bgGrad.addColorStop(0.5, '#0b1526'); bgGrad.addColorStop(1, '#04070e'); }
+  else { bgGrad.addColorStop(0, '#29394a'); bgGrad.addColorStop(0.5, '#3a4f66'); bgGrad.addColorStop(1, '#1f2c3a'); }
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  if (running && !paused) worldDistance += 2.6 * (player.ab ? 1.85 : 1.0);
+
+  const getRiverX = (py) => {
+    const wy = py - worldDistance;
+    return W * 0.27 + Math.sin(wy * 0.0024) * (W * 0.11) + Math.cos(wy * 0.0055) * (W * 0.03);
+  };
+  const getRoadX = (py) => {
+    const wy = py - worldDistance;
+    return W * 0.80 + Math.sin(wy * 0.003 + 1.5) * (W * 0.08);
+  };
+
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = theme === 3 ? '#83919e' : '#6b5c41'; ctx.lineWidth = 66;
+  ctx.beginPath();
+  for (let py = -40; py <= H + 40; py += 20) {
+    const rx = getRiverX(py);
+    if (py === -40) ctx.moveTo(rx, py); else ctx.lineTo(rx, py);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = theme === 2 ? '#081d33' : '#114269'; ctx.lineWidth = 48; ctx.stroke();
+  ctx.strokeStyle = theme === 1 ? 'rgba(255, 170, 90, 0.28)' : 'rgba(135, 206, 250, 0.26)'; ctx.lineWidth = 10; ctx.stroke();
+
+  ctx.strokeStyle = theme === 3 ? '#64748b' : '#4a4337'; ctx.lineWidth = 34;
+  ctx.beginPath();
+  for (let py = -40; py <= H + 40; py += 20) {
+    const rx = getRoadX(py);
+    if (py === -40) ctx.moveTo(rx, py); else ctx.lineTo(rx, py);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = '#181e24'; ctx.lineWidth = 26; ctx.stroke();
+  ctx.save();
+  ctx.setLineDash([14, 16]); ctx.lineDashOffset = -worldDistance;
+  ctx.strokeStyle = 'rgba(241, 245, 249, 0.8)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+
+  const sectorH = 260;
+  const firstRow = Math.floor(worldDistance / sectorH) - 3;
+  const lastRow = firstRow + Math.ceil(H / sectorH) + 4;
+  const hash = (n) => Math.abs(Math.sin(n * 12.9898 + 78.233) * 43758.5453) % 1;
+
+  for (let row = firstRow; row <= lastRow; row++) {
+    const y = worldDistance - row * sectorH;
+    const r1 = hash(row), r2 = hash(row + 100), r3 = hash(row + 200);
+
+    const isSafeSpot = (px, py, margin) => {
+      return Math.abs(px - getRiverX(py)) > (38 + margin) && Math.abs(px - getRoadX(py)) > (24 + margin);
+    };
+
+    if (Math.abs(row) % 3 === 0) {
+      const bridgeY = y + sectorH * 0.5;
+      const rc = getRiverX(bridgeY);
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(rc - 58, bridgeY - 11, 116, 22);
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.strokeRect(rc - 58, bridgeY - 11, 116, 22);
+    }
+
+    if (Math.abs(row) % 4 === 1) {
+      const padX = W * 0.56, padY = y + 90;
+      ctx.fillStyle = '#27303b'; ctx.fillRect(padX - 28, padY - 55, 56, 110);
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5; ctx.strokeRect(padX - 24, padY - 51, 48, 102);
+      ctx.fillStyle = '#eab308'; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('H', padX, padY + 6);
+      if (Math.floor(frame / 15) % 2 === 0) {
+        ctx.fillStyle = '#00ff88';
+        ctx.fillRect(padX - 26, padY - 53, 3, 3); ctx.fillRect(padX + 23, padY - 53, 3, 3);
+        ctx.fillRect(padX - 26, padY + 50, 3, 3); ctx.fillRect(padX + 23, padY + 50, 3, 3);
+      }
+    }
+
+       // --- СУПЕРДЕТАЛИЗИРОВАННЫЕ ЯХТЫ И ВОЕННЫЕ КАТЕРА (ПЛЫВУТ НОСОМ ВНИЗ) ---
+    if (r1 > 0.35) {
+      const boatY = y + ((frame * 0.9 + row * 110) % sectorH);
+      const boatX = getRiverX(boatY) + (r1 > 0.65 ? 9 : -9);
+      const isYacht = r1 > 0.65;
+
+      // Расходящиеся волны V-формы от носа
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(boatX - 13, boatY - 28);
+      ctx.lineTo(boatX, boatY + 12);
+      ctx.lineTo(boatX + 13, boatY - 28);
+      ctx.stroke();
+
+      // Белый пенный кильватерный след за кормой
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+      ctx.beginPath();
+      ctx.moveTo(boatX - 2.5, boatY - 11);
+      ctx.lineTo(boatX - 6.5, boatY - 32);
+      ctx.lineTo(boatX + 6.5, boatY - 32);
+      ctx.lineTo(boatX + 2.5, boatY - 11);
+      ctx.fill();
+
+      // Тень корпуса в воде
+      ctx.fillStyle = 'rgba(0, 15, 30, 0.38)';
+      ctx.beginPath();
+      ctx.moveTo(boatX + 3, boatY + 14);
+      ctx.lineTo(boatX + 8, boatY + 4);
+      ctx.lineTo(boatX + 7, boatY - 10);
+      ctx.lineTo(boatX - 3, boatY - 10);
+      ctx.closePath();
+      ctx.fill();
+
+      // Основной корпус судна с обводами
+      ctx.fillStyle = isYacht ? '#f8fafc' : '#334155';
+      ctx.beginPath();
+      ctx.moveTo(boatX, boatY + 13);
+      ctx.lineTo(boatX + 5.5, boatY + 3);
+      ctx.lineTo(boatX + 4.8, boatY - 12);
+      ctx.lineTo(boatX - 4.8, boatY - 12);
+      ctx.lineTo(boatX - 5.5, boatY + 3);
+      ctx.closePath();
+      ctx.fill();
+
+      if (isYacht) {
+        // Тиковая деревянная палуба на носу яхты
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.moveTo(boatX, boatY + 10);
+        ctx.lineTo(boatX + 3.2, boatY + 3);
+        ctx.lineTo(boatX - 3.2, boatY + 3);
+        ctx.closePath();
+        ctx.fill();
+        // Тонированное лобовое стекло и белая надстройка
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(boatX - 3.4, boatY - 1, 6.8, 3.5);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(boatX - 2.8, boatY - 8, 5.6, 6.5);
+      } else {
+        // Военный патрульный катер: носовая турель, рубка и спасательный круг
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath(); ctx.arc(boatX, boatY + 5, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(boatX - 0.6, boatY + 5, 1.2, 4.5); // Ствол пулемёта на носу
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(boatX - 3.2, boatY - 3, 6.4, 4.5);
+        // Оранжевый спасательный круг на корме
+        ctx.strokeStyle = '#ff5500'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(boatX, boatY - 8, 2, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+       // --- ПОЛНЫЙ РЕЛЬЕФ МЕСТНОСТИ ДЛЯ ВСЕХ УРОВНЕЙ (СТРОГО ВДАЛИ ОТ РЕКИ И ШОССЕ) ---
+    if (theme === 1) {
+      // 1. Ступенчатый каньон (столовая гора) в пустыне
+      const cx = (W * 0.12) + r1 * (W * 0.72), cy = y + 60 + r2 * 110;
+      const cw = 52 + r3 * 30, ch = 34 + r1 * 20;
+      if (isSafeSpot(cx, cy, cw + 12)) {
+        ctx.fillStyle = 'rgba(20, 10, 4, 0.35)'; ctx.beginPath(); ctx.ellipse(cx + 10, cy + 12, cw, ch, 0.12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6e3b1e'; ctx.beginPath(); ctx.ellipse(cx, cy, cw, ch, 0.12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#8c4d27'; ctx.beginPath(); ctx.ellipse(cx - 4, cy - 5, cw * 0.75, ch * 0.72, 0.12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#b06536'; ctx.beginPath(); ctx.ellipse(cx - 8, cy - 9, cw * 0.48, ch * 0.45, 0.12, 0, Math.PI * 2); ctx.fill();
+      }
+      // 2. Оазис с голубым озером и пальмами
+      const ox = (W * 0.48) + r3 * (W * 0.15), oy = y + 140;
+      if (Math.abs(row) % 2 === 0 && isSafeSpot(ox, oy, 42)) {
+        ctx.fillStyle = '#d4a359'; ctx.beginPath(); ctx.ellipse(ox, oy, 34, 21, -0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0ea5e9'; ctx.beginPath(); ctx.ellipse(ox, oy, 22, 13, -0.2, 0, Math.PI * 2); ctx.fill();
+        for (let p = 0; p < 5; p++) {
+          const px = ox + Math.cos(p * 1.3) * 28, py = oy + Math.sin(p * 1.3) * 18;
+          ctx.strokeStyle = '#15803d'; ctx.lineWidth = 2.5;
+          for (let lf = 0; lf < 5; lf++) {
+            const a = (lf * Math.PI * 2) / 5;
+            ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(a) * 10, py + Math.sin(a) * 10); ctx.stroke();
+          }
+        }
+      }
+    } else {
+      // 3. Вспаханные фермерские поля с бороздами
+      if (Math.abs(row) % 2 === 0) {
+        const fx = W * 0.04, fy = y + 40, fw = 75, fh = 130;
+        if (isSafeSpot(fx + fw / 2, fy + fh / 2, fw / 2 + 10)) {
+          ctx.fillStyle = theme === 3 ? '#3b4e63' : (theme === 2 ? '#0b1c14' : (r1 > 0.5 ? '#264d26' : '#3d4f24'));
+          ctx.fillRect(fx, fy, fw, fh);
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)'; ctx.lineWidth = 1.5;
+          for (let line = fy + 8; line < fy + fh; line += 10) {
+            ctx.beginPath(); ctx.moveTo(fx + 3, line); ctx.lineTo(fx + fw - 3, line); ctx.stroke();
+          }
+          ctx.strokeStyle = '#5c4d3c'; ctx.lineWidth = 2; ctx.strokeRect(fx, fy, fw, fh);
+        }
+      }
+      // 4. Каменистые скальные уступы с тенью
+      if (r3 > 0.45) {
+        const rx = (W * 0.08) + r2 * (W * 0.80), ry = y + 60 + r1 * 120;
+        if (isSafeSpot(rx, ry, 34)) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.32)'; ctx.beginPath(); ctx.ellipse(rx + 9, ry + 11, 26, 17, 0.35, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = theme === 3 ? '#64748b' : (theme === 2 ? '#1e293b' : '#475569');
+          ctx.beginPath(); ctx.ellipse(rx, ry, 25, 16, 0.35, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.14)'; ctx.beginPath(); ctx.ellipse(rx - 5, ry - 4, 14, 8, 0.35, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // 5. Зелёный футбольный стадион с разметкой
+      if (Math.abs(row) % 4 === 2) {
+        const sx = W * 0.50, sy = y + 85, sw = 66, sh = 92;
+        if (isSafeSpot(sx + sw / 2, sy + sh / 2, 46)) {
+          ctx.fillStyle = '#334155'; ctx.fillRect(sx - 4, sy - 4, sw + 8, sh + 8);
+          ctx.fillStyle = theme === 2 ? '#0d3b22' : '#15803d'; ctx.fillRect(sx, sy, sw, sh);
+          ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.2;
+          ctx.strokeRect(sx + 3, sy + 3, sw - 6, sh - 6);
+          ctx.beginPath(); ctx.moveTo(sx + 3, sy + sh / 2); ctx.lineTo(sx + sw - 3, sy + sh / 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(sx + sw / 2, sy + sh / 2, 10, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+    }
+
+    const totalBuildings = 5 + Math.floor(r2 * 4);
+    for (let b = 0; b < totalBuildings; b++) {
+      const bx = (W * 0.05) + hash(row * 40 + b) * (W * 0.88);
+      const by = y + 20 + hash(row * 50 + b) * (sectorH - 70);
+      const bw = 28 + hash(row * 60 + b) * 32;
+      const bh = 22 + hash(row * 70 + b) * 28;
+      if (Math.abs(row) % 4 === 1 && Math.hypot(bx - W * 0.56, by - (y + 90)) < 75) continue;
+      if (!isSafeSpot(bx + bw / 2, by + bh / 2, Math.max(bw, bh) * 0.65)) continue;
+
+      const isTower = (row + b) % 3 === 0;
+      const depth = isTower ? 13 : 8;
+      const roofCol = theme === 2 ? (isTower ? '#162030' : '#1e293b') : (theme === 1 ? '#9c6b43' : (isTower ? '#475569' : '#7c3f36'));
+
+      ctx.fillStyle = theme === 2 ? 'rgba(15,23,42,0.7)' : 'rgba(51,65,85,0.55)';
+      ctx.fillRect(bx - 4, by - 4, bw + 12, bh + 12);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)'; ctx.fillRect(bx + depth + 4, by + depth + 5, bw, bh);
+      ctx.fillStyle = theme === 2 ? '#090e17' : (theme === 1 ? '#4d331f' : '#18202c');
+      ctx.beginPath(); ctx.moveTo(bx, by + bh); ctx.lineTo(bx + bw, by + bh); ctx.lineTo(bx + bw + depth, by + bh + depth); ctx.lineTo(bx + depth, by + bh + depth); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(bx + bw, by); ctx.lineTo(bx + bw + depth, by + depth); ctx.lineTo(bx + bw + depth, by + bh + depth); ctx.lineTo(bx + bw, by + bh); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = roofCol; ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = 'rgba(255,255,255,0.24)'; ctx.lineWidth = 1.2; ctx.strokeRect(bx + 1.5, by + 1.5, bw - 3, bh - 3);
+      if (isTower && Math.floor(frame / 18) % 2 === 0) {
+        ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(bx + bw - 5, by + 5, 2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    const treeCount = 5 + Math.floor(r1 * 4);
+    for (let t = 0; t < treeCount; t++) {
+const tx = (W * 0.03) + hash(row * 10 + t) * (W * 0.94);
+const ty = y + hash(row * 20 + t) * (sectorH - 25);
+const tr = 13 + hash(row * 30 + t) * 16;
+if (!isSafeSpot(tx, ty, tr + 6)) continue;
+ctx.fillStyle = 'rgba(0, 0, 0, 0.26)'; ctx.beginPath(); ctx.arc(tx + 7, ty + 9, tr, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = theme === 3 ? '#5a728a' : (theme === 2 ? '#071a10' : (theme === 1 ? '#2d6a4f' : '#133322'));
+ctx.beginPath(); ctx.arc(tx, ty, tr, 0, Math.PI * 2); ctx.fill();
+}
+    // --- СУПЕРДЕТАЛИЗИРОВАННЫЕ АВТОМОБИЛИ, ФУРЫ И ПОЛИЦИЯ ---
+    const drawDetailedCar = (cx, cy, ang, kind, isNight) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+
+      // Свет фар, стоп-сигналы и отблески мигалок ночью
+      if (isNight) {
+        ctx.fillStyle = 'rgba(255, 255, 195, 0.52)';
+        ctx.beginPath();
+        ctx.moveTo(-2.2, 7); ctx.lineTo(-8.5, 32); ctx.lineTo(8.5, 32); ctx.lineTo(2.2, 7);
+        ctx.fill();
+        ctx.fillStyle = '#ff3b30';
+        ctx.fillRect(-3.2, -8, 2.2, 1.6); ctx.fillRect(1, -8, 2.2, 1.6);
+      }
+
+      // Объёмная тень от машины
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+      ctx.fillRect(-2.2, -6, 7.8, kind === 2 ? 22 : 14.5);
+
+      if (kind === 2) {
+        // ТЯЖЕЛАЯ ФУРА: прицеп-рефрижератор, сцепка и тягач со стеклом
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(-3.8, -12, 7.6, 14.5);
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.7;
+        ctx.strokeRect(-3.8, -12, 7.6, 14.5);
+        // Холодильная установка на передней стенке прицепа
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(-2.5, 1.2, 5, 1.5);
+        // Сцепка и кабина тягача
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(-1.5, 2.5, 3, 2);
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(-3.8, 4.2, 7.6, 6);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(-3, 7.2, 6, 2.2); // Лобовое стекло тягача
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-2.5, 9.8, 5, 0.8); // Хромированный бампер
+      } else if (kind === 1) {
+        // ПОЛИЦЕЙСКИЙ ПЕРЕХВАТЧИК (чёрно-белая окраска + люстра с мигалками)
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.roundRect(-3.4, -7.2, 6.8, 14.4, 2.2); ctx.fill();
+        // Белые двери и крыша
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-3.4, -3.2, 6.8, 6.4);
+        // Лобовое и заднее стекло
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-2.5, -4.5, 5, 1.6);
+        ctx.fillRect(-2.5, 2.8, 5, 1.8);
+        // Объёмная люстра мигалок с красно-синими вспышками
+        const flash = Math.floor(frame / 5) % 2 === 0;
+        ctx.fillStyle = flash ? '#ff3b30' : '#1e3a8a';
+        ctx.fillRect(-3, -0.8, 2.8, 1.8);
+        ctx.fillStyle = flash ? '#7f1d1d' : '#00d4ff';
+        ctx.fillRect(0.2, -0.8, 2.8, 1.8);
+      } else {
+        // СПОРТКАР / СЕДАН: аэродинамичный кузов, зеркала и панорамная крыша
+        const carCol = r3 > 0.65 ? '#ef4444' : (r3 > 0.3 ? '#38bdf8' : '#eab308');
+        // Боковые зеркала заднего вида
+        ctx.fillStyle = carCol;
+        ctx.fillRect(-4.3, 1.5, 1, 1.5); ctx.fillRect(3.3, 1.5, 1, 1.5);
+        // Корпус
+        ctx.beginPath(); ctx.roundRect(-3.3, -7, 6.6, 14, 2.4); ctx.fill();
+        // Панорамная тёмная крыша и стёкла
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.roundRect(-2.4, -3.8, 4.8, 7.6, 1.2); ctx.fill();
+        // Полоса крыши в цвет кузова
+        ctx.fillStyle = carCol;
+        ctx.fillRect(-2.2, -1.5, 4.4, 2.8);
+      }
+      ctx.restore();
+    };
+
+    const carY1 = y + ((frame * 1.6 + row * 85) % sectorH);
+    const carX1 = getRoadX(carY1) - 6.5;
+    const ang1 = Math.atan2(8, (getRoadX(carY1 + 8) - 6.5) - carX1) - Math.PI / 2;
+    drawDetailedCar(carX1, carY1, ang1, Math.abs(row) % 3, theme === 2);
+
+    const carY2 = y + sectorH - ((frame * 1.4 + row * 50) % sectorH);
+    const carX2 = getRoadX(carY2) + 6.5;
+    const ang2 = Math.atan2(-8, (getRoadX(carY2 - 8) + 6.5) - carX2) - Math.PI / 2;
+    drawDetailedCar(carX2, carY2, ang2, (Math.abs(row) + 1) % 3, theme === 2);
+  }
+}
+function draw() {
+  const progLabel = document.getElementById('level-progress-label');
+  const progFill = document.getElementById('level-progress-fill');
+  if (progLabel && progFill) {
+    progLabel.innerText = "УРОВЕНЬ " + level + " • ВОЛНА " + wave + " ИЗ 5";
+    let waveRatio = 0;
+    if (wave < 5) {
+      const total = Math.max(1, totalEnemiesInWave || 5);
+      const remaining = Math.max(0, enemiesLeftInWave + enemies.length);
+      waveRatio = Math.max(0, Math.min(1, 1 - (remaining / total)));
+    } else if (boss) {
+      waveRatio = Math.max(0, Math.min(1, 1 - (boss.hp / boss.maxHp)));
+    }
+    progFill.style.width = Math.min(100, ((wave - 1) * 20) + (waveRatio * 20)) + "%";
+  }
+
+  ctx.save();
+  if (shake > 0) { ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= 0.82; }
+  drawGround();
+
+  for (let i = craters.length - 1; i >= 0; i--) {
+    let cr = craters.at(i);
+    if (running && !paused) cr.y += 2.6 * (player.ab ? 1.85 : 1.0);
+    ctx.fillStyle = 'rgba(15, 15, 15, 0.65)';
+    ctx.beginPath(); ctx.arc(cr.x, cr.y, 12, 0, Math.PI * 2); ctx.fill();
+    if (cr.y > H + 30) craters.splice(i, 1);
+  }
+
+  if (gunHold || keys['KeyE']) {
+    shellCasings.push({ x: player.x + (Math.random() > 0.5 ? 12 : -12), y: player.y - 10, vx: (Math.random() - 0.5) * 4, vy: 3 + Math.random() * 2, life: 25 });
+  }
+  ctx.fillStyle = '#fbbf24';
+  for (let i = shellCasings.length - 1; i >= 0; i--) {
+    let sc = shellCasings.at(i); sc.x += sc.vx; sc.y += sc.vy; sc.life--;
+    ctx.fillRect(sc.x, sc.y, 2, 4);
+    if (sc.life <= 0) shellCasings.splice(i, 1);
+  }
+
+  for (let d of debris) {
+    ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot);
+    ctx.fillStyle = '#334155'; ctx.fillRect(-8, -3.5, 16, 7);
+    ctx.fillStyle = '#ff5500'; ctx.fillRect(-3, -2, 5, 4);
+    ctx.restore();
+  }
+
+  for (let en of enemies) {
+    drawTopPlane(en.x, en.y, 1.0, en.type.color, en.type.wing, en.type.shape, en.hp / en.maxHp, true, 0, null);
+    if (en.hp / en.maxHp < 0.6 && frame % 3 === 0) {
+      particles.push({ x: en.x + 8, y: en.y, vx: (Math.random() - 0.5) * 2, vy: -2, life: 22, color: 'rgba(40,40,40,0.8)', size: 5 });
+    }
+    const hpPct = Math.max(0, en.hp / en.maxHp);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)'; ctx.fillRect(en.x - 18, en.y - 34, 36, 4);
+    ctx.fillStyle = hpPct > 0.5 ? '#ff3b30' : '#ffd000'; ctx.fillRect(en.x - 18, en.y - 34, 36 * hpPct, 4);
+
+    const isLocked = Math.abs(en.x - player.x) < 48 && en.y < player.y;
+    const s = isLocked ? 22 : 27, c = 7;
+    ctx.strokeStyle = isLocked ? '#ff9500' : 'rgba(255, 59, 48, 0.85)';
+    ctx.lineWidth = isLocked ? 2 : 1.4;
+    ctx.beginPath();
+    ctx.moveTo(en.x - s, en.y - s + c); ctx.lineTo(en.x - s, en.y - s); ctx.lineTo(en.x - s + c, en.y - s);
+    ctx.moveTo(en.x + s - c, en.y - s); ctx.lineTo(en.x + s, en.y - s); ctx.lineTo(en.x + s, en.y - s + c);
+    ctx.moveTo(en.x - s, en.y + s - c); ctx.lineTo(en.x - s, en.y + s); ctx.lineTo(en.x - s + c, en.y + s);
+    ctx.moveTo(en.x + s - c, en.y + s); ctx.lineTo(en.x + s, en.y + s); ctx.lineTo(en.x + s, en.y + s - c);
+    ctx.stroke();
+    if (isLocked) {
+      ctx.fillStyle = '#ff9500'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('[ LOCK ]', en.x, en.y - 38);
+    }
+  }
+
+  if (boss) {
+    drawTopPlane(boss.x, boss.y, 2.4, '#1f2630', '#991b1b', boss.type === 1 ? 5 : 1, boss.hp / boss.maxHp, true, 0, null);
+  }
+
+  const cfg = AIRCRAFT_DB.at(saveData.equipped);
+  const pScale = player.crashing ? Math.max(0.25, (player.crashTimer / 100) * 1.05) : (player.ab ? 1.12 : 1.05);
+
+  if (running && !player.crashing) {
+    const isSharpTurn = Math.abs(player.tilt) > 0.35;
+    const vAlpha = isSharpTurn ? 'rgba(255, 255, 255, 0.55)' : 'rgba(255, 255, 255, 0.22)';
+    const vSize = isSharpTurn ? 3.2 : 2;
+    particles.push({ x: player.x - 28, y: player.y + 18, vx: 0, vy: 3.5, life: 18, color: vAlpha, size: vSize });
+    particles.push({ x: player.x + 28, y: player.y + 18, vx: 0, vy: 3.5, life: 18, color: vAlpha, size: vSize });
+  }
+
+  drawTopPlane(player.x, player.y, pScale, cfg.color, cfg.wingColor, cfg.shape, player.hp / player.maxHp, false, player.tilt, cfg);
+
+  if (pilotChute) {
+    pilotChute.timer++;
+    if (pilotChute.timer < 25) { pilotChute.y += pilotChute.vy; pilotChute.x += pilotChute.vx; }
+    else { pilotChute.y += 0.85; pilotChute.x += Math.sin(frame * 0.06) * 0.7; }
+    const sway = Math.sin(frame * 0.06) * 0.14;
+    ctx.save(); ctx.translate(pilotChute.x, pilotChute.y); ctx.rotate(sway);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)'; ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.moveTo(-14, -18); ctx.lineTo(-2, 0); ctx.moveTo(-5, -20); ctx.lineTo(-1, 0); ctx.moveTo(5, -20); ctx.lineTo(1, 0); ctx.moveTo(14, -18); ctx.lineTo(2, 0); ctx.stroke();
+    ctx.fillStyle = '#ff5500'; ctx.beginPath(); ctx.arc(0, -18, 15, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, -18, 15, Math.PI * 1.32, Math.PI * 1.68); ctx.lineTo(0, -18); ctx.fill();
+    ctx.fillStyle = '#1e3a5f'; ctx.fillRect(-2.5, 0, 5, 7);
+    ctx.fillStyle = '#eab308'; ctx.fillRect(-2.5, 1, 5, 3.5);
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(-2.2, 7, 1.8, 4); ctx.fillRect(0.4, 7, 1.8, 4);
+    ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(0, -2.5, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#00d4ff'; ctx.fillRect(-1.8, -3.2, 3.6, 1.5);
+    ctx.restore();
+  }
+
+   // Включаем оптическое свечение (Bloom) для огня, лазеров, ракет и взрывов!
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  for (let b of bullets) {
+    ctx.fillStyle = cfg.isLaser ? 'rgba(0, 229, 255, 0.55)' : 'rgba(255, 160, 0, 0.5)';
+    ctx.fillRect(b.x - 1.5, b.y + 8, 3, 18);
+    ctx.fillStyle = cfg.isLaser ? '#80ffff' : '#fff9c4';
+    ctx.fillRect(b.x - 1.5, b.y, 3, 14);
+  }
+
+  for (let m of missiles) {
+    particles.push({ x: m.x - m.vx * 0.6, y: m.y - m.vy * 0.6, vx: (Math.random() - 0.5) * 0.6, vy: 1.5, life: 16, color: 'rgba(220,220,220,0.45)', size: 3 });
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.rotate(Math.atan2(m.vy, m.vx) + Math.PI / 2);
+    ctx.fillStyle = 'rgba(255, 140, 0, 0.6)'; ctx.beginPath(); ctx.arc(0, 11, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff9900'; ctx.fillRect(-1.5, 7, 3, 8);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(-2, -9, 4, 16);
+    ctx.fillStyle = '#ff3b30'; ctx.fillRect(-2, -12, 4, 3);
+    ctx.restore();
+  }
+
+  for (let em of enemyMissiles) {
+    particles.push({ x: em.x, y: em.y - 6, vx: (Math.random() - 0.5) * 0.8, vy: -1.5, life: 16, color: 'rgba(255, 80, 80, 0.55)', size: 3.5 });
+    ctx.save(); ctx.translate(em.x, em.y); ctx.rotate(Math.atan2(em.vy, em.vx) + Math.PI / 2);
+    ctx.fillStyle = '#ff3b30'; ctx.fillRect(-2.5, -10, 5, 18);
+    ctx.fillStyle = '#ffd000'; ctx.fillRect(-2.5, -13, 5, 3);
+    ctx.restore();
+  }
+
+  for (let eb of enemyBullets) {
+    ctx.fillStyle = 'rgba(255, 59, 48, 0.45)'; ctx.beginPath(); ctx.arc(eb.x - eb.vx, eb.y - eb.vy, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(eb.x, eb.y, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(eb.x, eb.y, 2.2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  for (let f of flares) {
+    ctx.fillStyle = 'rgba(255, 220, 120, 0.35)'; ctx.beginPath(); ctx.arc(f.x, f.y, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(f.x, f.y, 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  for (let p of particles) {
+    if (p.size > 6 && Math.random() < 0.08) shockwaves.push({ x: p.x, y: p.y, r: 5, alpha: 0.75 });
+    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+  }
+
+  ctx.restore();
+
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    let sw = shockwaves.at(i); sw.r += 3.8; sw.alpha -= 0.03;
+    ctx.strokeStyle = "rgba(255, 220, 180, " + Math.max(0, sw.alpha) + ")";
+    ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke();
+    if (sw.alpha <= 0) shockwaves.splice(i, 1);
+  }
+
+  for (let idx = 0; idx < clouds.length; idx++) {
+    const c = clouds.at(idx);
+    if (idx % 3 !== 0) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+      ctx.beginPath(); ctx.arc(c.x + 42, c.y + 52, c.r, 0, Math.PI * 2); ctx.arc(c.x + c.r * 0.6 + 42, c.y + 62, c.r * 0.75, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(240, 248, 255, 0.24)';
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.arc(c.x + c.r * 0.55, c.y + 10, c.r * 0.75, 0, Math.PI * 2); ctx.arc(c.x - c.r * 0.5, c.y + 12, c.r * 0.7, 0, Math.PI * 2); ctx.fill();
+    } else {
+      const hx = (c.x + frame * 0.4) % W, hy = (c.y * 1.45) % H;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.11)';
+      ctx.beginPath(); ctx.ellipse(hx, hy, c.r * 1.6, c.r * 0.65, 0.15, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  const theme = (level - 1) % 4;
+  if (theme === 1) {
+    const sunGrad = ctx.createLinearGradient(0, 0, W * 0.7, H * 0.7);
+    sunGrad.addColorStop(0, 'rgba(255, 160, 60, 0.16)'); sunGrad.addColorStop(1, 'rgba(255, 160, 60, 0)');
+    ctx.fillStyle = sunGrad; ctx.fillRect(0, 0, W, H);
+  } else if (theme === 3) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+    for (let s = 0; s < 25; s++) ctx.fillRect((s * 97 + frame * 1.2) % W, (s * 53 + frame * 3.5) % H, 2.5, 2.5);
+  }
+
+  if (level % 3 === 0) {
+    ctx.strokeStyle = 'rgba(180, 215, 255, 0.35)'; ctx.lineWidth = 1;
+    for (let r = 0; r < 30; r++) {
+      const rx = (r * 73 + frame * 3) % W, ry = (r * 41 + frame * 14) % H;
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 14); ctx.stroke();
+    }
+    if (Math.random() < 0.008) { ctx.fillStyle = 'rgba(230, 245, 255, 0.35)'; ctx.fillRect(0, 0, W, H); }
+  }
+
+  const rx = W - 46, ry = 105, rr = 34;
+  ctx.fillStyle = 'rgba(4, 18, 28, 0.75)'; ctx.strokeStyle = '#00ff88'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(rx, ry, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#00ff88'; ctx.fillRect(rx - 2, ry + 8, 4, 4);
+  ctx.fillStyle = '#ff3b30';
+  for (let en of enemies) {
+    const ex = rx + ((en.x - player.x) / W) * (rr * 1.8), ey = ry + ((en.y - player.y) / H) * (rr * 1.8);
+    if (Math.hypot(ex - rx, ey - ry) < rr - 3) ctx.fillRect(ex - 1.5, ey - 1.5, 3, 3);
+  }
+ctx.fillStyle = '#00ff88'; ctx.font = 'bold 11px Courier New'; ctx.textAlign = 'left';
+ctx.fillText("MSL:" + player.missiles, player.x - 22, player.y + 44);
+ctx.restore();
+  // Кинематографичная виньетка камеры и атмосферная глубина
+  const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+  vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vig.addColorStop(1, 'rgba(2, 8, 16, 0.42)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+}
+function loop() {
+if (particles.length > 80) particles.splice(0, particles.length - 80);
+if (shellCasings.length > 30) shellCasings.splice(0, shellCasings.length - 30);
+update();
+draw();
+requestAnimationFrame(loop);
+}
+loadSave();
+initSky();
+loop();
+</script>
+</body>
+</html>
+
+
