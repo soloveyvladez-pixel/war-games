@@ -137,7 +137,8 @@
     <div class="stat-box">
       <div>СЧЁТ: <span id="score-val">0</span> | 💰 <span id="coins-val">0</span></div>
       <div>БРОНЯ: <span id="hp-val">100</span>% | УР.<span id="lvl-val">1</span> (<span id="wave-val">1</span>/5)</div>
-      <div id="combo-hud" style="display:none; margin-top:26px; color:#ff9500; font-size:12px;">
+      <div id="hud-rank" style="margin-top:4px; color:#00d4ff; font-size:11px;">🪖 Новобранец (0/10) • +0% 💰</div>
+      <div id="combo-hud" style="display:none; margin-top:6px; color:#ff9500; font-size:12px;">
         🔥 COMBO ×<span id="combo-val">2</span>
         <div style="width:100%; height:4px; background:rgba(255,255,255,0.15); border-radius:2px; margin-top:2px; overflow:hidden;">
           <div id="combo-bar" style="width:100%; height:100%; background:#ff9500;"></div>
@@ -188,6 +189,7 @@
   <div style="font-size:12px; color:#ffd000; margin-bottom:6px;">Текущий борт: <span id="current-plane-label">Ил-2 Штурмовик</span></div>
   <button class="primary-btn" id="play-btn">ВЗЛЁТ</button>
 </div>
+  <div id="rank-badge" style="font-size:12px; color:#00d4ff; margin-bottom:10px; font-weight:bold;">🪖 Звание: Новобранец (0/10 сбитых)</div>
 
 <div id="pause-modal" class="modal" style="display:none;">
   <h2>⏸ ПАУЗА</h2>
@@ -358,6 +360,8 @@ let saveData = {
   bestCoins: 0,
   bestTime: 0,
   savedLevel: 1,
+  savedLevel: 1,
+  totalKills: 0,
   leaderboard: new Array()
 };
 
@@ -374,6 +378,32 @@ function loadSave() {
   const inp = document.getElementById('pilot-name-input');
   if (inp) inp.value = saveData.pilotName;
   updateTopUI();
+}
+const RANKS_DB = new Array(
+  { kills: 0,    icon: '🪖', title: 'Новобранец',        bonus: 1.000 },
+  { kills: 10,   icon: '🪖', title: 'Курсант',           bonus: 1.015 },
+  { kills: 25,   icon: '🔹', title: 'Мл. лейтенант',     bonus: 1.030 },
+  { kills: 50,   icon: '⭐', title: 'Лейтенант',         bonus: 1.045 },
+  { kills: 90,   icon: '⭐⭐', title: 'Ст. лейтенант',   bonus: 1.060 },
+  { kills: 140,  icon: '⭐⭐⭐', title: 'Капитан',       bonus: 1.075 },
+  { kills: 210,  icon: '🌟', title: 'Майор',             bonus: 1.090 },
+  { kills: 300,  icon: '🌟🌟', title: 'Подполковник',    bonus: 1.105 },
+  { kills: 420,  icon: '🌟🌟🌟', title: 'Полковник',     bonus: 1.120 },
+  { kills: 560,  icon: '🦅', title: 'Бригадный генерал', bonus: 1.135 },
+  { kills: 730,  icon: '🦅🦅', title: 'Генерал-майор',   bonus: 1.150 },
+  { kills: 950,  icon: '🦅🦅🦅', title: 'Генерал-лейтенант', bonus: 1.165 },
+  { kills: 1200, icon: '⚔️', title: 'Генерал-полковник', bonus: 1.180 },
+  { kills: 1600, icon: '👑', title: 'Маршал авиации',   bonus: 1.195 },
+  { kills: 2200, icon: '🌌', title: 'Верховный Ас Неба', bonus: 1.210 }
+);
+function getRankInfo(kills) {
+  let idx = 0;
+  for (let i = 0; i < RANKS_DB.length; i++) {
+    if (kills >= RANKS_DB.at(i).kills) idx = i;
+  }
+  const cur = RANKS_DB.at(idx);
+  const next = idx + 1 < RANKS_DB.length ? RANKS_DB.at(idx + 1) : null;
+  return { idx, cur, next };
 }
 function writeSave() {
   if (saveData.coins > saveData.bestCoins) saveData.bestCoins = saveData.coins;
@@ -1221,7 +1251,7 @@ if (score > saveData.bestScore) saveData.bestScore = score;
   if (keys['KeyD'] || keys['ArrowRight']) player.targetX += kSpd;
 
   player.targetX = Math.max(35, Math.min(W - 35, player.targetX));
-  player.targetY = Math.max(65, Math.min(H - 85, player.targetY));
+  player.targetY = Math.max(H * 0.36, Math.min(H - 85, player.targetY));
 
 const dx = player.targetX - player.x;
 const dy = player.targetY - player.y;
@@ -1298,17 +1328,49 @@ enemyMissiles.push({ x: boss.x, y: boss.y + 35, vx: 0, vy: 4.5, life: 240 });
 }
 }
 }
-for (let i = enemies.length - 1; i >= 0; i--) {
-let en = enemies.at(i);
-en.x += en.vx; en.y += en.vy;
-if (en.x < 35 || en.x > W - 35) en.vx *= -1;
-en.shoot--;
-if (en.shoot <= 0 && en.y < player.y - 80) {
-en.shoot = 100;
-enemyBullets.push({ x: en.x, y: en.y + 20, vx: (player.x - en.x) * 0.012, vy: 5.0 });
-}
-if (en.y > H + 50) enemies.splice(i, 1);
-}
+    for (let i = enemies.length - 1; i >= 0; i--) {
+    let en = enemies.at(i);
+
+    // 1. Плавное маневрирование: мягко смещаются в твою сторону, чтобы не пустовал экран
+    const dxToPlayer = player.x - en.x;
+    en.vx += Math.sign(dxToPlayer) * 0.035;
+    en.vx = Math.max(-2.1, Math.min(2.1, en.vx));
+    en.x += en.vx;
+    en.y += en.vy;
+    if (en.x < 35 || en.x > W - 35) en.vx *= -1;
+
+    // 2. Урон при столкновении (таране), чтобы нельзя было стоять на точке спавна
+    if (!player.crashing && Math.hypot(en.x - player.x, en.y - player.y) < 30) {
+      player.hp -= Math.ceil(player.maxHp * 0.25);
+      sfx('hurt');
+      explode(en.x, en.y, 20);
+      enemies.splice(i, 1);
+      continue;
+    }
+
+    // 3. Честная прицельная стрельба: бьют точно в игрока (даже если ушёл вверх или в угол), но без спама!
+    en.shoot--;
+    if (en.shoot <= 0 && en.y > 25 && en.y < H - 50) {
+      // Если игрок зажался в самый верх экрана — стреляют чуть быстрее, чтобы выкурить из угла
+      const isCampingTop = player.y < H * 0.48;
+      en.shoot = isCampingTop ? Math.max(65, 95 - level * 2) : Math.max(95, 135 - level * 2);
+
+      const bSpd = 4.4 + Math.min(2.0, level * 0.08);
+      const baseAng = Math.atan2(player.y - en.y, player.x - en.x);
+
+      enemyBullets.push({ x: en.x, y: en.y + 12, vx: Math.cos(baseAng) * bSpd, vy: Math.sin(baseAng) * bSpd });
+
+      // Веер из 3 пуль теперь ТОЛЬКО у красных «Элитных асов» на высоких уровнях!
+      if (en.type.shape === 4 && level >= 3) {
+        const spread = 0.24;
+        enemyBullets.push({ x: en.x, y: en.y + 12, vx: Math.cos(baseAng - spread) * bSpd, vy: Math.sin(baseAng - spread) * bSpd });
+        enemyBullets.push({ x: en.x, y: en.y + 12, vx: Math.cos(baseAng + spread) * bSpd, vy: Math.sin(baseAng + spread) * bSpd });
+      }
+    }
+
+    if (en.y > H + 50) enemies.splice(i, 1);
+  }
+
 for (let i = bullets.length - 1; i >= 0; i--) {
 let b = bullets.at(i); b.y += b.vy;
 let hit = false;
@@ -1425,16 +1487,25 @@ function killEnemy(idx) {
   const en = enemies.at(idx);
   const cfg = AIRCRAFT_DB.at(saveData.equipped);
   explode(en.x, en.y, 20);
+
+  // Проверяем повышение звания за сбитого врага!
+  const oldRank = getRankInfo(saveData.totalKills || 0);
+  saveData.totalKills = (saveData.totalKills || 0) + 1;
+  const newRank = getRankInfo(saveData.totalKills);
+  if (newRank.idx > oldRank.idx) {
+    sfx('coin');
+   showBanner("🎖 ПОВЫШЕНИЕ: " + newRank.cur.icon + " " + newRank.cur.title.toUpperCase() + " (+" + (+((newRank.cur.bonus - 1) * 100).toFixed(1)) + "% МОНЕТ)!");
+  }
+
   comboCount = Math.min(5, comboCount + 1);
   comboTimer = 210;
   const comboMult = Math.max(1, comboCount);
   score += Math.round(100 * en.type.hpMult * comboMult);
-  saveData.coins += Math.round(25 * en.type.hpMult * cfg.mult * comboMult);
+  saveData.coins += Math.round(25 * en.type.hpMult * cfg.mult * newRank.cur.bonus * comboMult);
   if (score > saveData.bestScore) saveData.bestScore = score;
   writeSave();
   enemies.splice(idx, 1);
 }
-
 function damageBoss() {
   if (!boss) return;
   document.getElementById('boss-hp-fill').style.width = Math.max(0, (boss.hp / boss.maxHp) * 100) + '%';
@@ -1470,6 +1541,19 @@ function updateTopUI() {
   if (lVal) lVal.innerText = level;
   if (wVal) wVal.innerText = wave;
   if (pLbl) pLbl.innerText = AIRCRAFT_DB.at(saveData.equipped).name + " (Ур. " + (saveData.savedLevel || 1) + ")";
+   const rInfo = getRankInfo(saveData.totalKills || 0);
+  const bonusPct = +((rInfo.cur.bonus - 1) * 100).toFixed(1);
+  const progText = rInfo.next ? " (" + (saveData.totalKills || 0) + "/" + rInfo.next.kills + ")" : " (МАКС)";
+
+  const rBadge = document.getElementById('rank-badge');
+  if (rBadge) {
+    rBadge.innerText = rInfo.cur.icon + " Звание: " + rInfo.cur.title + progText + " • Бонус +" + bonusPct + "% 💰";
+  }
+
+  const hudRank = document.getElementById('hud-rank');
+  if (hudRank) {
+    hudRank.innerText = rInfo.cur.icon + " " + rInfo.cur.title + progText + " • +" + bonusPct + "% 💰";
+  }
 
   const cHud = document.getElementById('combo-hud');
   const cNum = document.getElementById('combo-val');
