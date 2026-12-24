@@ -742,6 +742,26 @@ window.upgradeArmor = function(id) {
     renderShop();
   }
 };
+window.buyPlane = function(id) {
+  const p = AIRCRAFT_DB.at(id);
+  if (!p || saveData.owned.includes(id)) return;
+  if (saveData.coins >= p.price) {
+    saveData.coins -= p.price;
+    saveData.owned.push(id);
+    saveData.equipped = id;
+    sfx('coin');
+    writeSave();
+    renderShop();
+  }
+};
+
+window.equipPlane = function(id) {
+  if (saveData.owned.includes(id)) {
+    saveData.equipped = id;
+    writeSave();
+    renderShop();
+  }
+};
 window.equipPlane = function(id) {
   if (saveData.owned.includes(id)) {
     saveData.equipped = id;
